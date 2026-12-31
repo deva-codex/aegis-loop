@@ -1,0 +1,23 @@
+# Multi-stage non-root image for blue-mesh (UID 10001, no build toolchain in final stage)
+FROM python:3.12-slim AS builder
+WORKDIR /build
+COPY pyproject.toml ./
+COPY contracts ./contracts
+COPY blue-mesh ./blue-mesh
+RUN python3 -m venv /opt/venv && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir ".[blue]"
+
+FROM python:3.12-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+RUN groupadd --gid 10001 aegis && \
+    useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin aegis && \
+    mkdir -p /app && chown -R aegis:aegis /app
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 contracts /app/contracts
+COPY --chown=10001:10001 blue-mesh /app/blue-mesh
+WORKDIR /app
+USER 10001:10001
+CMD ["python3", "-c", "import importlib.util; print('blue-mesh ready')"]

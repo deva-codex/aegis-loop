@@ -1,0 +1,319 @@
+# Vector v0.57.0 pipeline: Tetragon + Falco + K8s Audit -> OCSF v1.10.0 -> Redpanda
+# Run unit tests directly without Kubernetes:
+#   vector test infra/telemetry/vector-ocsf.yaml
+# Validate syntax:
+#   vector validate --config-yaml infra/telemetry/vector-ocsf.yaml
+
+data_dir: "/var/lib/vector"
+
+sources:
+  tetragon_log:
+    type: file
+    include:
+      - "/var/run/cilium/tetragon/tetragon.log"
+    read_from: end
+
+  falco_log:
+    type: file
+    include:
+      - "/var/log/pods/telemetry_falco-*/falco/*.log"
+    read_from: end
+
+  k8s_audit_log:
+    type: file
+    include:
+      - "/var/lib/rancher/k3s/server/logs/audit.log"
+    read_from: end
+
+transforms:
+  normalize_tetragon_ocsf:
+    type: remap
+    inputs: ["tetragon_log"]
+    source: |
+      raw_line = string!(.message)
+      evt, err = parse_json(raw_line)
+      if err != null {
+        abort
+      }
+      raw_hash = sha2(raw_line, variant: "SHA-256")
+      ev_uid = uuid_v4()
+
+      if exists(evt.process_exec) {
+        p = evt.process_exec.process
+        pod = p.pod
+        args_str = truncate(string(p.arguments) ?? "", limit: 4096)
+        . = {
+          "evidence_id": ev_uid,
+          "time": evt.time ?? now(),
+          "metadata": {
+            "version": "1.10.0",
+            "product": { "name": "tetragon", "vendor_name": "cilium", "version": "1.8.0" },
+            "event_code": "PROCESS_EXEC",
+            "uid": uuid_v4()
+          },
+          "category_uid": 1,
+          "class_uid": 1007,
+          "activity_id": 1,
+          "type_uid": 100701,
+          "severity_id": 1,
+          "status_id": 1,
+          "message": "Process launched",
+          "raw_data_sha256": raw_hash,
+          "actor": {
+            "process": {
+              "pid": to_int(p.pid) ?? 0,
+              "name": string(p.binary) ?? "unknown"
+            }
+          },
+          "process": {
+            "pid": to_int(p.pid) ?? 0,
+            "name": string(p.binary) ?? "unknown",
+            "cmd_line": args_str,
+            "container": {
+              "pod_name": string(pod.name) ?? null,
+              "namespace": string(pod.namespace) ?? null,
+              "name": string(pod.container.name) ?? null
+            }
+          },
+          "unmapped": {}
+        }
+      } else if exists(evt.process_kprobe) || exists(evt.process_lsm) {
+        k = evt.process_kprobe ?? evt.process_lsm
+        p = k.process
+        pod = p.pod
+        act = string(k.action) ?? "KPROBE_ACTION_POST"
+        enforced = "post"
+        sev = 3
+        if act == "KPROBE_ACTION_OVERRIDE" || act == "LSM_ACTION_OVERRIDE" {
+          enforced = "override_eperm"
+          sev = 4
+        } else if act == "KPROBE_ACTION_SIGKILL" || act == "LSM_ACTION_SIGKILL" {
+          enforced = "sigkill"
+          sev = 5
+        }
+        . = {
+          "evidence_id": ev_uid,
+          "time": evt.time ?? now(),
+          "metadata": {
+            "version": "1.10.0",
+            "product": { "name": "tetragon", "vendor_name": "cilium", "version": "1.8.0" },
+            "event_code": string(k.function_name) ?? "kernel_hook",
+            "uid": uuid_v4()
+          },
+          "category_uid": 2,
+          "class_uid": 2004,
+          "activity_id": 1,
+          "type_uid": 200401,
+          "severity_id": sev,
+          "status_id": 1,
+          "message": "Tetragon hook match",
+          "raw_data_sha256": raw_hash,
+          "finding_info": {
+            "uid": string(k.policy_name) ?? "tetragon-policy",
+            "title": string(k.policy_name) ?? "Tetragon Policy Match",
+            "rule_id": string(k.policy_name) ?? "tetragon-policy",
+            "attacks": []
+          },
+          "evidence_refs": [],
+          "enforced_action": enforced,
+          "container": {
+            "pod_name": string(pod.name) ?? null,
+            "namespace": string(pod.namespace) ?? null,
+            "name": string(pod.container.name) ?? null
+          },
+          "unmapped": {}
+        }
+      } else {
+        abort
+      }
+
+  normalize_falco_ocsf:
+    type: remap
+    inputs: ["falco_log"]
+    source: |
+      raw_line = string!(.message)
+      evt, err = parse_json(raw_line)
+      if err != null || !exists(evt.rule) {
+        abort
+      }
+      prio = downcase(string(evt.priority) ?? "notice")
+      sev = 2
+      if prio == "emergency" || prio == "alert" || prio == "critical" {
+        sev = 5
+      } else if prio == "error" || prio == "warning" {
+        sev = 4
+      } else if prio == "notice" {
+        sev = 3
+      }
+      . = {
+        "evidence_id": uuid_v4(),
+        "time": evt.time ?? now(),
+        "metadata": {
+          "version": "1.10.0",
+          "product": { "name": "falco", "vendor_name": "falcosecurity", "version": "0.45.2" },
+          "event_code": string(evt.rule) ?? "unknown",
+          "uid": uuid_v4()
+        },
+        "category_uid": 2,
+        "class_uid": 2004,
+        "activity_id": 1,
+        "type_uid": 200401,
+        "severity_id": sev,
+        "status_id": 1,
+        "message": truncate(string(evt.output) ?? "", limit: 2048),
+        "raw_data_sha256": sha2(raw_line, variant: "SHA-256"),
+        "finding_info": {
+          "uid": string(evt.uuid) ?? uuid_v4(),
+          "title": truncate(string(evt.rule) ?? "unknown", limit: 256),
+          "rule_id": truncate(string(evt.rule) ?? "unknown", limit: 128),
+          "attacks": []
+        },
+        "evidence_refs": [],
+        "enforced_action": "none",
+        "unmapped": {}
+      }
+
+  normalize_k8s_audit_ocsf:
+    type: remap
+    inputs: ["k8s_audit_log"]
+    source: |
+      raw_line = string!(.message)
+      evt, err = parse_json(raw_line)
+      if err != null || !exists(evt.verb) {
+        abort
+      }
+      verb = downcase(string(evt.verb) ?? "get")
+      act = 2
+      if verb == "create" {
+        act = 1
+      } else if verb == "update" || verb == "patch" {
+        act = 3
+      } else if verb == "delete" || verb == "deletecollection" {
+        act = 4
+      }
+      res_type = string(evt.objectRef.resource) ?? "unknown"
+      sev = 1
+      if res_type == "secrets" || res_type == "tracingpolicies" || res_type == "networkpolicies" {
+        sev = 3
+      }
+      status_code = to_int(evt.responseStatus.code) ?? 0
+      status_id = 1
+      if status_code >= 400 {
+        status_id = 2
+      }
+      . = {
+        "evidence_id": uuid_v4(),
+        "time": evt.requestReceivedTimestamp ?? evt.stageTimestamp ?? now(),
+        "metadata": {
+          "version": "1.10.0",
+          "product": { "name": "k8s-audit", "vendor_name": "kubernetes", "version": "1.36" },
+          "event_code": verb,
+          "uid": uuid_v4()
+        },
+        "category_uid": 6,
+        "class_uid": 6003,
+        "activity_id": act,
+        "type_uid": 600300 + act,
+        "severity_id": sev,
+        "status_id": status_id,
+        "message": "Kubernetes API event",
+        "raw_data_sha256": sha2(raw_line, variant: "SHA-256"),
+        "actor": {
+          "user": {
+            "name": string(evt.user.username) ?? "anonymous",
+            "groups": evt.user.groups ?? []
+          }
+        },
+        "api": {
+          "operation": verb,
+          "resource_type": res_type,
+          "resource_name": string(evt.objectRef.name) ?? null,
+          "namespace": string(evt.objectRef.namespace) ?? null
+        },
+        "http_status_code": if status_code >= 100 && status_code <= 599 { status_code } else { null },
+        "unmapped": {}
+      }
+
+  only_findings:
+    type: filter
+    inputs:
+      - "normalize_tetragon_ocsf"
+      - "normalize_falco_ocsf"
+    condition: ".class_uid == 2004"
+
+sinks:
+  redpanda_normalized:
+    type: kafka
+    inputs:
+      - "normalize_tetragon_ocsf"
+      - "normalize_falco_ocsf"
+      - "normalize_k8s_audit_ocsf"
+    bootstrap_servers: "redpanda.telemetry.svc.cluster.local:9092"
+    topic: "ocsf.normalized"
+    encoding:
+      codec: json
+    buffer:
+      type: disk
+      max_size: 536870912 # 512 MB cap
+
+  redpanda_findings:
+    type: kafka
+    inputs: ["only_findings"]
+    bootstrap_servers: "redpanda.telemetry.svc.cluster.local:9092"
+    topic: "ocsf.findings"
+    encoding:
+      codec: json
+    buffer:
+      type: disk
+      max_size: 268435456 # 256 MB cap
+
+tests:
+  - name: "tetragon_exec_to_ocsf_1007"
+    inputs:
+      - insert_at: "normalize_tetragon_ocsf"
+        type: log
+        log_fields:
+          message: '{"time":"2026-12-31T06:30:00Z","process_exec":{"process":{"pid":1234,"binary":"/bin/sh","arguments":"-c id","pod":{"name":"worker-0","namespace":"range-dev","container":{"name":"app"}}}}}'
+    outputs:
+      - extract_from: "normalize_tetragon_ocsf"
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.class_uid, 1007)
+              assert_eq!(.category_uid, 1)
+              assert_eq!(.activity_id, 1)
+              assert_eq!(.type_uid, 100701)
+              assert_eq!(length!(.raw_data_sha256), 64)
+              assert_eq!(.process.container.namespace, "range-dev")
+
+  - name: "tetragon_override_to_ocsf_2004"
+    inputs:
+      - insert_at: "normalize_tetragon_ocsf"
+        type: log
+        log_fields:
+          message: '{"time":"2026-12-31T06:31:00Z","process_kprobe":{"policy_name":"block-tmp-exec","function_name":"security_bprm_check","action":"KPROBE_ACTION_OVERRIDE","process":{"pid":2222,"binary":"/tmp/helper","pod":{"name":"worker-0","namespace":"range-prod","container":{"name":"app"}}}}}'
+    outputs:
+      - extract_from: "normalize_tetragon_ocsf"
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.class_uid, 2004)
+              assert_eq!(.type_uid, 200401)
+              assert_eq!(.enforced_action, "override_eperm")
+              assert_eq!(.severity_id, 4)
+
+  - name: "k8s_audit_secret_read_to_ocsf_6003"
+    inputs:
+      - insert_at: "normalize_k8s_audit_ocsf"
+        type: log
+        log_fields:
+          message: '{"verb":"get","stageTimestamp":"2026-12-31T06:32:00Z","user":{"username":"system:serviceaccount:range-dev:worker","groups":["system:serviceaccounts"]},"objectRef":{"resource":"secrets","name":"prod-db","namespace":"range-prod"},"responseStatus":{"code":200}}'
+    outputs:
+      - extract_from: "normalize_k8s_audit_ocsf"
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.class_uid, 6003)
+              assert_eq!(.type_uid, 600302)
+              assert_eq!(.severity_id, 3)
+              assert_eq!(.api.resource_type, "secrets")

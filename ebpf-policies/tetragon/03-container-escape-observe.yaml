@@ -1,0 +1,34 @@
+# Tetragon v1.8.0 — Container escape primitive detection (OBSERVE MODE)
+# Tracks mount/unshare/setns calls indicative of T1611 escape probes inside non-system workloads.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: aegis-container-escape-observe
+  namespace: range-dev
+  labels:
+    aegis.loop/managed: "true"
+    aegis.loop/mode: observe
+    aegis.loop/technique: T1611
+spec:
+  podSelector:
+    matchLabels:
+      app: worker
+  kprobes:
+    - call: "sys_mount"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+        - index: 1
+          type: "string"
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: "sys_unshare"
+      syscall: true
+      args:
+        - index: 0
+          type: "int"
+      selectors:
+        - matchActions:
+            - action: Post

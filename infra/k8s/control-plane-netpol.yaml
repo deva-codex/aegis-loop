@@ -1,0 +1,101 @@
+# Default-deny NetworkPolicies for SOC control & telemetry namespaces.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: blue-mesh
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-blue-mesh-least-privilege
+  namespace: blue-mesh
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # OPA decision gate + MLflow OTLP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: judge
+      ports:
+        - {protocol: TCP, port: 8181}
+        - {protocol: TCP, port: 5000}
+    # Redpanda + Wazuh Indexer read/query
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: telemetry
+      ports:
+        - {protocol: TCP, port: 9092}
+        - {protocol: TCP, port: 9200}
+    # LLM API HTTPS egress ONLY via dedicated port 443
+    - ports:
+        - {protocol: TCP, port: 443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: purple-judge
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-purple-judge-ingress-egress
+  namespace: purple-judge
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: blue
+      ports:
+        - {protocol: TCP, port: 8181}
+        - {protocol: TCP, port: 5000}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: red
+      ports:
+        - {protocol: TCP, port: 8888}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: telemetry
+      ports:
+        - {protocol: TCP, port: 9200}
+    - to:
+        - podSelector: {}
+      ports:
+        - {protocol: TCP, port: 5432}

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 190" width="1160" height="190" role="img" aria-label="AEGIS-LOOP 6-step closed loop">
+  <defs>
+    <linearGradient id="step-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1160" height="190" rx="16" fill="#0B1020"/>
+  <rect x="1" y="1" width="1158" height="188" rx="15" fill="none" stroke="#334155" stroke-opacity="0.7"/>
+
+  <!-- 6 step cards -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+    <!-- 1 -->
+    <rect x="24" y="34" width="160" height="122" rx="12" fill="url(#step-bg)" stroke="#F87171" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text x="104" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#FCA5A5">STEP 01 · RED</text>
+    <text x="104" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Attack Missed</text>
+    <text x="104" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">Safe pretend attack</text>
+    <text x="104" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">slips past baseline</text>
+
+    <path d="M190 95 L208 95" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="208,90 216,95 208,100" fill="#64748B"/>
+
+    <!-- 2 -->
+    <rect x="216" y="34" width="160" height="122" rx="12" fill="url(#step-bg)" stroke="#38BDF8" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text x="296" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#7DD3FC">STEP 02 · BLUE</text>
+    <text x="296" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Rule Drafted</text>
+    <text x="296" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">AI drafts observe-only</text>
+    <text x="296" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">Sigma + eBPF policy</text>
+
+    <path d="M382 95 L400 95" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="400,90 408,95 400,100" fill="#64748B"/>
+
+    <!-- 3 -->
+    <rect x="408" y="34" width="160" height="122" rx="12" fill="url(#step-bg)" stroke="#818CF8" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text x="488" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#C7D2FE">STEP 03 · SANDBOX</text>
+    <text x="488" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Safety Tested</text>
+    <text x="488" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">Attack caught &amp; normal</text>
+    <text x="488" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">traffic stays unblocked</text>
+
+    <path d="M574 95 L592 95" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="592,90 600,95 592,100" fill="#64748B"/>
+
+    <!-- 4 -->
+    <rect x="600" y="34" width="160" height="122" rx="12" fill="url(#step-bg)" stroke="#FBBF24" stroke-opacity="0.65" stroke-width="1.5"/>
+    <text x="680" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#FDE68A">STEP 04 · AL3 GATE</text>
+    <text x="680" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Human Approves</text>
+    <text x="680" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">Exact diff + scorecard</text>
+    <text x="680" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">signed via OPA token</text>
+
+    <path d="M766 95 L784 95" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="784,90 792,95 784,100" fill="#64748B"/>
+
+    <!-- 5 -->
+    <rect x="792" y="34" width="160" height="122" rx="12" fill="url(#step-bg)" stroke="#34D399" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="872" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#6EE7B7">STEP 05 · KERNEL</text>
+    <text x="872" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Replay Blocked</text>
+    <text x="872" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">Same attack replayed &amp;</text>
+    <text x="872" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">stopped by eBPF</text>
+
+    <path d="M958 95 L976 95" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="976,90 984,95 976,100" fill="#64748B"/>
+
+    <!-- 6 -->
+    <rect x="984" y="34" width="152" height="122" rx="12" fill="url(#step-bg)" stroke="#E879F9" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text x="1060" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#F5D0FE">STEP 06 · JUDGE</text>
+    <text x="1060" y="94" text-anchor="middle" font-size="15.5" font-weight="700" fill="#F8FAFC">Proof Logged</text>
+    <text x="1060" y="118" text-anchor="middle" font-size="11.5" fill="#94A3B8">Hash-chained ledger</text>
+    <text x="1060" y="135" text-anchor="middle" font-size="11.5" fill="#94A3B8">&amp; coverage scorecard</text>
+  </g>
+</svg>

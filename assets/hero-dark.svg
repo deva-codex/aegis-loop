@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="AEGIS-LOOP — Closed-Loop Purple Team Platform">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1020"/>
+      <stop offset="55%" stop-color="#111A33"/>
+      <stop offset="100%" stop-color="#0D1426"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="18%" cy="25%" r="45%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="84%" cy="72%" r="42%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="340" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="20" fill="url(#grid)"/>
+  <rect width="1200" height="340" rx="20" fill="url(#glow1)"/>
+  <rect width="1200" height="340" rx="20" fill="url(#glow2)"/>
+  <rect x="1" y="1" width="1198" height="338" rx="19" fill="none" stroke="#334155" stroke-opacity="0.6" stroke-width="1.5"/>
+
+  <!-- Decorative closed-loop shield emblem (right side) -->
+  <g transform="translate(960,170)">
+    <circle r="102" fill="none" stroke="url(#accent)" stroke-opacity="0.32" stroke-width="2" stroke-dasharray="10 8"/>
+    <circle r="76" fill="#0F172A" fill-opacity="0.72" stroke="#334155" stroke-width="1.5"/>
+    <path d="M0,-44 L38,-28 L38,6 C38,30 22,48 0,58 C-22,48 -38,30 -38,6 L-38,-28 Z" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-16,2 L-4,14 L20,-12" fill="none" stroke="#34D399" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Orbiting plane dots -->
+    <circle cx="0" cy="-102" r="7" fill="#F87171"/>
+    <circle cx="102" cy="0" r="7" fill="#38BDF8"/>
+    <circle cx="0" cy="102" r="7" fill="#818CF8"/>
+    <circle cx="-102" cy="0" r="7" fill="#34D399"/>
+  </g>
+
+  <!-- Eyebrow pill -->
+  <rect x="64" y="54" width="322" height="30" rx="15" fill="#1E293B" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <circle cx="82" cy="69" r="4.5" fill="#34D399"/>
+  <text x="96" y="74" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.2" fill="#CBD5E1">OPEN-SOURCE BLUEPRINT · AL3 SAFE AI</text>
+
+  <!-- Main Title -->
+  <text x="64" y="148" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5" fill="url(#accent)">AEGIS-LOOP</text>
+
+  <!-- Subtitle -->
+  <text x="64" y="194" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="500" fill="#E2E8F0">Closed-Loop, OPA-Gated, eBPF-Enforced Purple Team Platform</text>
+  <text x="64" y="226" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15.5" fill="#94A3B8">Attack missed  →  Rule drafted  →  Sandbox tested  →  Human approves  →  Blocked in kernel</text>
+
+  <!-- Bottom feature pills -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="600">
+    <rect x="64" y="258" width="166" height="32" rx="8" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.4"/>
+    <text x="147" y="279" text-anchor="middle" fill="#7DD3FC">Cilium Tetragon eBPF</text>
+
+    <rect x="242" y="258" width="144" height="32" rx="8" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.45"/>
+    <text x="314" y="279" text-anchor="middle" fill="#C7D2FE">LangGraph + MCP</text>
+
+    <rect x="398" y="258" width="128" height="32" rx="8" fill="#0F172A" stroke="#34D399" stroke-opacity="0.45"/>
+    <text x="462" y="279" text-anchor="middle" fill="#6EE7B7">OPA Policy Gate</text>
+
+    <rect x="538" y="258" width="152" height="32" rx="8" fill="#0F172A" stroke="#F472B6" stroke-opacity="0.4"/>
+    <text x="614" y="279" text-anchor="middle" fill="#FBCFE8">OWASP ASI01–ASI10</text>
+  </g>
+</svg>

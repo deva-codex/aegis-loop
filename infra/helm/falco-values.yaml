@@ -1,0 +1,37 @@
+# Helm values for Falco v0.45.2 (modern_ebpf driver — kernel >= 5.8, BTF required)
+# Install:
+#   helm repo add falcosecurity https://falcosecurity.github.io/charts && helm repo update
+#   helm install falco falcosecurity/falco -n telemetry -f infra/helm/falco-values.yaml
+
+driver:
+  kind: modern_ebpf
+
+tty: true
+
+falco:
+  jsonOutput: true
+  jsonIncludeOutputProperty: true
+  jsonIncludeTagsProperty: true
+  priority: notice
+  logStderr: true
+  logSyslog: false
+  stdoutOutput:
+    enabled: true
+  # Cap memory growth from thread state retention on single-node 32 GB box
+  syscallEventDrops:
+    actions:
+      - log
+      - alert
+    rate: 0.03333
+    maxBurst: 10
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1024Mi
+
+falcosidekick:
+  enabled: false

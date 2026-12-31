@@ -1,0 +1,19 @@
+---
+id: 00000000-0000-4000-a000-000000000102
+name: Synthetic Container Escape Primitive Probe
+description: Non-exploit capability and namespace inspection mimicking T1611 discovery primitives.
+tactic: privilege-escalation
+technique:
+  attack_id: T1611
+  attack_name: "Escape to Host"
+enabled: true
+reviewed_by: "human-baseline"
+platforms:
+  linux:
+    sh:
+      command: |
+        grep -E 'CapEff|NoNewPrivs' /proc/self/status && (unshare -Ur true 2>/dev/null || echo AEGIS_UNSHARE_DENIED)
+      cleanup: ""
+      payloads: []
+privilege: user
+repeatable: true

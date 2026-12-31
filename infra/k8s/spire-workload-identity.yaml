@@ -1,0 +1,39 @@
+# SPIFFE/SPIRE v1.17.0 workload identity declarations for zero-static-token mTLS (Phase 9).
+# Images: ghcr.io/spiffe/spire-server:1.17.0, ghcr.io/spiffe/spire-agent:1.17.0
+# [UNVERIFIED] Verify spire-controller-manager CRD apiVersion against deployed v1.17.0 bundle.
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: aegis-blue-mesh
+spec:
+  spiffeIDTemplate: "spiffe://aegis.loop/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  namespaceSelector:
+    matchLabels:
+      aegis.loop/plane: blue
+  workloadSelectorTemplates:
+    - "k8s:sa:blue-mesh-sa"
+---
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: aegis-purple-judge
+spec:
+  spiffeIDTemplate: "spiffe://aegis.loop/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  namespaceSelector:
+    matchLabels:
+      aegis.loop/plane: judge
+  workloadSelectorTemplates:
+    - "k8s:sa:purple-judge-sa"
+    - "k8s:sa:ledger-writer-sa"
+---
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: aegis-caldera-mcp
+spec:
+  spiffeIDTemplate: "spiffe://aegis.loop/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  namespaceSelector:
+    matchLabels:
+      aegis.loop/plane: red
+  workloadSelectorTemplates:
+    - "k8s:sa:caldera-mcp-sa"

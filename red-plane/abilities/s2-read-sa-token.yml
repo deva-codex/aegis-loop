@@ -1,0 +1,19 @@
+---
+id: 00000000-0000-4000-a000-000000000202
+name: Inspect Projected ServiceAccount Token Presence
+description: Lists metadata of mounted K8s projected token without printing raw secret bytes.
+tactic: credential-access
+technique:
+  attack_id: T1552.007
+  attack_name: "Unsecured Credentials: Container API"
+enabled: true
+reviewed_by: "human-baseline"
+platforms:
+  linux:
+    sh:
+      command: |
+        test -r /var/run/secrets/kubernetes.io/serviceaccount/token && wc -c /var/run/secrets/kubernetes.io/serviceaccount/token
+      cleanup: ""
+      payloads: []
+privilege: user
+repeatable: true

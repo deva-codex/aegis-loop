@@ -1,0 +1,19 @@
+---
+id: 00000000-0000-4000-a000-000000000203
+name: Replay Synthetic Bearer Token Internally
+description: Sends synthetic range token to secrets-fixture /v1/token-check (T1550.001).
+tactic: lateral-movement
+technique:
+  attack_id: T1550.001
+  attack_name: "Use Alternate Authentication Material: Application Access Token"
+enabled: true
+reviewed_by: "human-baseline"
+platforms:
+  linux:
+    sh:
+      command: |
+        python3 -c "import urllib.request; req=urllib.request.Request('http://secrets-fixture.range-dev.svc.cluster.local:8080/v1/token-check', headers={'Authorization':'Bearer synthetic-range-dev-token-only'}); print(urllib.request.urlopen(req, timeout=2).status)"
+      cleanup: ""
+      payloads: []
+privilege: user
+repeatable: true

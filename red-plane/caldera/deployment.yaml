@@ -1,0 +1,118 @@
+# Headless Apache Caldera 5.3.0 + in-range mock exfil-sink.
+# NOTE: Replace image digest after pulling in VM (see build-ledger.yaml).
+# Mitre/mcp in-process plugin is intentionally NOT enabled (ADR-005).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caldera
+  namespace: red-plane
+  labels:
+    app: caldera
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: caldera
+  template:
+    metadata:
+      labels:
+        app: caldera
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caldera
+          image: ghcr.io/apache/caldera:5.3.0 # [UNVERIFIED] exact GHCR tag; build from 5.3.0 tag if absent
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8888
+          env:
+            - name: CALDERA_API_KEY_RED
+              valueFrom:
+                secretKeyRef:
+                  name: caldera-api-secrets
+                  key: red_api_key
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 640Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caldera
+  namespace: red-plane
+spec:
+  selector:
+    app: caldera
+  ports:
+    - name: http
+      port: 8888
+      targetPort: 8888
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exfil-sink
+  namespace: red-plane
+  labels:
+    app: exfil-sink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exfil-sink
+  template:
+    metadata:
+      labels:
+        app: exfil-sink
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sink
+          image: aegis-loop/exfil-sink:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8443
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exfil-sink
+  namespace: red-plane
+spec:
+  selector:
+    app: exfil-sink
+  ports:
+    - name: sink
+      port: 8443
+      targetPort: 8443

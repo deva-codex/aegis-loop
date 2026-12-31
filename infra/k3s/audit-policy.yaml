@@ -1,0 +1,35 @@
+# Official k3s audit policy mirrored from cloud-init for version control.
+# Apply to /var/lib/rancher/k3s/server/audit.yaml before starting k3s.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - "RequestReceived"
+rules:
+  - level: None
+    users: ["system:kube-proxy", "system:kube-scheduler", "system:apiserver"]
+    verbs: ["watch", "list", "get"]
+  - level: None
+    resources:
+      - group: ""
+        resources: ["endpoints", "configmaps"]
+      - group: "coordination.k8s.io"
+        resources: ["leases"]
+    verbs: ["get", "watch", "update"]
+  - level: None
+    nonResourceURLs: ["/healthz*", "/readyz*", "/livez*", "/version", "/metrics"]
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "serviceaccounts/token"]
+      - group: "cilium.io"
+        resources: ["tracingpolicies", "tracingpoliciesnamespaced"]
+      - group: "networking.k8s.io"
+        resources: ["networkpolicies"]
+      - group: "rbac.authorization.k8s.io"
+        resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+  - level: Request
+    resources:
+      - group: ""
+        resources: ["pods/exec", "pods/attach", "pods/portforward"]
+  - level: Metadata
+    namespaces: ["range-dev", "range-prod", "red-plane", "blue-mesh", "purple-judge"]

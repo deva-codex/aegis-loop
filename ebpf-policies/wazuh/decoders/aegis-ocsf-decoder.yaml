@@ -1,0 +1,25 @@
+# Wazuh 5.0.0 YAML decoder mapping normalized AEGIS OCSF v1.10.0 JSON -> WCS fields
+id: aegis-ocsf-v1-10-decoder
+name: AEGIS-LOOP OCSF v1.10.0 Decoder
+description: Parses Vector-normalized OCSF events from Redpanda into Wazuh Common Schema (WCS)
+type: decoder
+
+check:
+  - _json.metadata.version: regex_match("^1\\.10\\.0$")
+
+parse:
+  - field: _json.evidence_id
+    patterns:
+      - pattern: "%{DATA:evidence_id}"
+
+normalize:
+  - map:
+      event.id: "$_json.evidence_id"
+      event.code: "$_json.metadata.event_code"
+      event.provider: "$_json.metadata.product.name"
+      event.severity: "$_json.severity_id"
+      process.pid: "$_json.process.pid"
+      process.executable: "$_json.process.name"
+      file.path: "$_json.file.path"
+      kubernetes.namespace: "$_json.process.container.namespace"
+      user.name: "$_json.actor.user.name"

@@ -1,0 +1,30 @@
+# Reference closed-loop policy matching the S1 gap fix (starts inactive in repo;
+# drafted by Blue Detection Engineer, tested in sandbox, promoted ONLY after AL3 approval).
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: aegis-s1-custom-secret-guard
+  namespace: range-dev
+  labels:
+    aegis.loop/managed: "true"
+    aegis.loop/mode: enforce
+    aegis.loop/technique: T1552.001
+spec:
+  podSelector:
+    matchLabels:
+      app: worker
+  lsmhooks:
+    - hook: "file_open"
+      args:
+        - index: 0
+          type: "file"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/srv/fixture/custom_api_key.txt"
+          matchActions:
+            - action: Override
+              argError: -1
+            - action: Sigkill

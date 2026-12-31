@@ -1,0 +1,109 @@
+#cloud-config
+hostname: ${hostname}
+manage_etc_hosts: true
+
+users:
+  - name: ${ssh_user}
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    groups: [sudo]
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+packages:
+  - curl
+  - jq
+  - ca-certificates
+  - apt-transport-https
+  - git
+  - python3
+  - python3-venv
+
+write_files:
+  - path: /etc/sysctl.d/99-aegis-loop.conf
+    permissions: "0644"
+    content: |
+      # Required by OpenSearch 3 (Wazuh 5.0.0 indexer)
+      vm.max_map_count=262144
+      vm.swappiness=0
+      fs.inotify.max_user_watches=524288
+      fs.inotify.max_user_instances=1024
+
+  - path: /var/lib/rancher/k3s/server/audit.yaml
+    permissions: "0600"
+    content: |
+      apiVersion: audit.k8s.io/v1
+      kind: Policy
+      omitStages:
+        - "RequestReceived"
+      rules:
+        - level: None
+          users: ["system:kube-proxy", "system:kube-scheduler", "system:apiserver"]
+          verbs: ["watch", "list", "get"]
+        - level: None
+          resources:
+            - group: ""
+              resources: ["endpoints", "configmaps"]
+            - group: "coordination.k8s.io"
+              resources: ["leases"]
+          verbs: ["get", "watch", "update"]
+        - level: None
+          nonResourceURLs: ["/healthz*", "/readyz*", "/livez*", "/version", "/metrics"]
+        - level: Metadata
+          resources:
+            - group: ""
+              resources: ["secrets", "serviceaccounts/token"]
+            - group: "cilium.io"
+              resources: ["tracingpolicies", "tracingpoliciesnamespaced"]
+            - group: "networking.k8s.io"
+              resources: ["networkpolicies"]
+            - group: "rbac.authorization.k8s.io"
+              resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+        - level: Request
+          resources:
+            - group: ""
+              resources: ["pods/exec", "pods/attach", "pods/portforward"]
+        - level: Metadata
+          namespaces: ["range-dev", "range-prod", "red-plane", "blue-mesh", "purple-judge"]
+
+  - path: /etc/rancher/k3s/config.yaml
+    permissions: "0600"
+    content: |
+      write-kubeconfig-mode: "0640"
+      disable:
+        - traefik
+      # Note: Flannel + embedded kube-router NetworkPolicy controller STAY ENABLED.
+      kube-apiserver-arg:
+        - "audit-policy-file=/var/lib/rancher/k3s/server/audit.yaml"
+        - "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log"
+        - "audit-log-maxage=14"
+        - "audit-log-maxbackup=5"
+        - "audit-log-maxsize=100"
+
+  - path: /usr/local/bin/verify-kernel-ebpf.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      echo "Kernel: $(uname -r)"
+      test -r /sys/kernel/btf/vmlinux && echo "OK: BTF present (/sys/kernel/btf/vmlinux)" || { echo "FAIL: BTF missing"; exit 1; }
+      CFG="/boot/config-$(uname -r)"
+      if test -r "$CFG"; then
+        for flag in CONFIG_BPF=y CONFIG_BPF_SYSCALL=y CONFIG_DEBUG_INFO_BTF=y CONFIG_BPF_KPROBE_OVERRIDE=y CONFIG_BPF_LSM=y; do
+          grep -q "^${flag}" "$CFG" && echo "OK: ${flag}" || echo "WARN: ${flag} not found in $CFG"
+        done
+      else
+        echo "WARN: $CFG unreadable; run 'tetra probe' once Tetragon starts"
+      fi
+      echo "Active LSMs: $(cat /sys/kernel/security/lsm 2>/dev/null || echo unavailable)"
+
+runcmd:
+  - swapoff -a
+  - sed -i '/ swap / s/^\(.*\)$/#\1/g' /etc/fstab
+  - sysctl --system
+  - mkdir -p -m 700 /var/lib/rancher/k3s/server/logs
+  - /usr/local/bin/verify-kernel-ebpf.sh | tee /var/log/aegis-kernel-check.log
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -
+  - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+  - systemctl enable --now k3s

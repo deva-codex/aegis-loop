@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS-LOOP — Closed-Loop, eBPF-Enforced Purple Team Platform</title>
+  <meta name="description" content="Open-source blueprint for a closed-loop purple-team platform: attack missed, rule drafted, sandbox tested, human approves, replay stopped in the Linux kernel." />
+  <meta property="og:title" content="AEGIS-LOOP — Closed-Loop Purple Team Platform" />
+  <meta property="og:description" content="OPA-gated, eBPF-enforced, human-in-the-loop AI security engineering blueprint spanning 10 build phases and 113 files." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #080c18;
+      --bg-elev: rgba(17, 25, 48, 0.78);
+      --bg-card: rgba(15, 23, 42, 0.85);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --grad: linear-gradient(120deg, #38bdf8 0%, #818cf8 52%, #34d399 100%);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-elev: rgba(255, 255, 255, 0.86);
+      --bg-card: #ffffff;
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --cyan: #0284c7;
+      --indigo: #4f46e5;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --grad: linear-gradient(120deg, #0284c7 0%, #4f46e5 52%, #059669 100%);
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.13), transparent 34%),
+        radial-gradient(circle at 88% 18%, rgba(129, 140, 248, 0.12), transparent 34%),
+        radial-gradient(circle at 70% 85%, rgba(52, 211, 153, 0.10), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; font-size: 1.05rem; color: var(--text); }
+    .brand-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 12px var(--cyan); }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.9rem; color: var(--muted); }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 0.92rem;
+      border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--cyan); text-decoration: none; }
+    .btn-primary {
+      background: var(--grad); color: #06101d; border: none; font-weight: 700;
+    }
+    .btn-sm { padding: 6px 12px; font-size: 0.82rem; border-radius: 8px; }
+
+    /* Hero */
+    .hero { padding: 78px 0 54px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      border: 1px solid var(--border); background: var(--bg-elev); color: var(--muted);
+      margin-bottom: 22px;
+    }
+    .pill .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); }
+    h1 {
+      font-size: clamp(2.8rem, 6.4vw, 4.7rem);
+      font-weight: 850; letter-spacing: -0.04em; line-height: 1.05;
+      background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+      margin-bottom: 18px;
+    }
+    .hero p.lead {
+      max-width: 720px; margin: 0 auto 28px; font-size: clamp(1.05rem, 2vw, 1.24rem); color: var(--muted);
+    }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 34px; }
+    .tldr {
+      max-width: 820px; margin: 0 auto; text-align: left;
+      padding: 18px 22px; border-radius: 14px;
+      background: var(--bg-card); border: 1px solid var(--border); box-shadow: var(--shadow);
+      font-size: 0.96rem;
+    }
+    .tldr strong { color: var(--emerald); }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    .sec-head { margin-bottom: 26px; }
+    .sec-kicker { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.03em; margin-top: 6px; }
+    .sec-sub { color: var(--muted); margin-top: 6px; max-width: 720px; }
+
+    /* Interactive Loop */
+    .loop-steps {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px;
+    }
+    .step-btn {
+      padding: 14px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text); cursor: pointer; text-align: left;
+      transition: all 0.15s ease;
+    }
+    .step-btn:hover { border-color: var(--cyan); }
+    .step-btn.active { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), var(--shadow); }
+    .step-num { font-size: 0.72rem; font-weight: 700; color: var(--cyan); letter-spacing: 0.08em; }
+    .step-title { font-size: 0.95rem; font-weight: 700; margin-top: 4px; }
+    .detail-panel {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; box-shadow: var(--shadow);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 22px;
+    }
+    .detail-box h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+    .detail-box p { font-size: 0.96rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
+
+    /* Bento Grid */
+    .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; box-shadow: var(--shadow);
+    }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    .card h3 { font-size: 1.05rem; margin-bottom: 6px; }
+    .card p { font-size: 0.9rem; color: var(--muted); }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem;
+      font-weight: 700; border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .b-cyan { color: var(--cyan); border-color: rgba(56,189,248,0.4); }
+    .b-emerald { color: var(--emerald); border-color: rgba(52,211,153,0.4); }
+    .b-indigo { color: var(--indigo); border-color: rgba(129,140,248,0.4); }
+    .b-rose { color: var(--rose); border-color: rgba(251,113,133,0.4); }
+    .b-amber { color: var(--amber); border-color: rgba(251,191,36,0.4); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--muted); font-weight: 600; cursor: pointer; }
+    .tab.active { color: var(--text); border-color: var(--emerald); }
+
+    /* Phase table */
+    .phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .phase-card {
+      padding: 16px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .phase-card .pnum { font-size: 0.74rem; font-weight: 700; color: var(--indigo); letter-spacing: 0.08em; }
+    .phase-card strong { font-size: 0.95rem; }
+    .phase-card span { font-size: 0.83rem; color: var(--muted); }
+
+    /* Code block */
+    .code-wrap { position: relative; background: #060a14; border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; overflow-x: auto; color: #e2e8f0; }
+    .copy-btn { position: absolute; top: 12px; right: 12px; }
+    .status-note {
+      padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.4);
+      background: rgba(251,191,36,0.08); color: var(--text); font-size: 0.9rem; margin-top: 16px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 48px; padding: 28px 0 40px;
+      color: var(--muted); font-size: 0.86rem; text-align: center;
+    }
+    @media (max-width: 820px) {
+      .detail-panel { grid-template-columns: 1fr; }
+      .span-4, .span-6, .span-8 { grid-column: span 12; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand"><span class="brand-dot"></span>AEGIS-LOOP</div>
+      <nav class="nav-links">
+        <a href="#loop">Closed Loop</a>
+        <a href="#planes">4 Planes</a>
+        <a href="#invariants">7 Invariants</a>
+        <a href="#phases">10 Phases</a>
+        <a href="#quickstart">Quickstart</a>
+      </nav>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn btn-sm" id="themeToggle" type="button" aria-label="Toggle theme">Theme</button>
+        <a class="btn btn-primary btn-sm" href="#phases">View Docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill"><span class="pulse"></span>Open-Source Blueprint · Apache-2.0 · AL3 Human-Gated AI</div>
+      <h1>AEGIS-LOOP</h1>
+      <p class="lead">
+        A closed-loop, OPA-gated, eBPF-enforced purple-team platform where missed attacks turn into
+        tested, human-approved, kernel-enforced defences — recorded in a tamper-proof audit trail.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#loop">Explore the Closed Loop</a>
+        <a class="btn" href="adr-index.md">Read 15 Architecture Decisions</a>
+        <a class="btn" href="phase-10-compliance-crosswalk.md">EU AI Act &amp; OWASP Crosswalk</a>
+      </div>
+      <div class="tldr">
+        <strong>In plain English (no coding needed):</strong> Picture a practice bank with a <em>friendly burglar</em>
+        testing the locks inside a pretend town. When a break-in slips past a blind spot, AI helpers draft a new lock,
+        a strict referee tests it so normal customers aren’t locked out, a <em>real human</em> approves it, the burglar
+        retries and gets stopped, and an un-erasable diary logs every step.
+      </div>
+    </section>
+
+    <section id="loop">
+      <div class="sec-head">
+        <div class="sec-kicker">Interactive Walkthrough</div>
+        <h2>How the 6-Step Closed Loop Works</h2>
+        <p class="sec-sub">Click any step to compare the plain-English story with the real engineering underneath.</p>
+      </div>
+      <div class="loop-steps" id="loopButtons"></div>
+      <div class="detail-panel" id="loopDetail"></div>
+    </section>
+
+    <section id="planes">
+      <div class="sec-head">
+        <div class="sec-kicker">Architecture</div>
+        <h2>Four Isolated Planes on One Machine</h2>
+        <p class="sec-sub">Designed to run inside one dedicated Linux VM (26 GiB RAM / 8 vCPU / 160 GiB disk, no GPU) with 43% VM RAM headroom.</p>
+      </div>
+      <div class="tabs" id="planeTabs"></div>
+      <div class="card" id="planeDetail"></div>
+    </section>
+
+    <section id="invariants">
+      <div class="sec-head">
+        <div class="sec-kicker">Safety By Design</div>
+        <h2>Seven Unbreakable Invariants</h2>
+        <p class="sec-sub">Hard architectural rules enforced by deterministic code and kernel controls — never just AI prompts.</p>
+      </div>
+      <div class="bento">
+        <div class="card span-4"><span class="badge b-cyan">Invariant 1</span><h3>Models Propose; Code Authorises</h3><p>Every mutating MCP tool passes external OPA v1.23.3 (Rego v1). Agents cannot modify policies.</p></div>
+        <div class="card span-4"><span class="badge b-rose">Invariant 2</span><h3>Telemetry Is Hostile Input</h3><p>Tool-less Triage emits only typed enums, UUIDs &amp; hashes (<code>SanitizedTriageDTO</code>), blocking prompt injection.</p></div>
+        <div class="card span-4"><span class="badge b-emerald">Invariant 3</span><h3>No Model in the Blocking Path</h3><p>Tetragon eBPF and Falco keep detecting and blocking even if every LLM API goes down.</p></div>
+        <div class="card span-4"><span class="badge b-amber">Invariant 4</span><h3>Red Cannot Leave the Range</h3><p>Default-deny ingress &amp; egress NetworkPolicies proven by a failing egress probe script.</p></div>
+        <div class="card span-4"><span class="badge b-indigo">Invariant 5</span><h3>Containment Is Bounded</h3><p>Reversible, rate-limited, TTL-expiring, and auto-rolled back once if health degrades (ADR-012).</p></div>
+        <div class="card span-4"><span class="badge b-rose">Invariant 6</span><h3>Isolated Controls &amp; Ledger</h3><p>3-tier kill switches, Rego bundles, and PostgreSQL INSERT-only ledger sit outside agent creds.</p></div>
+        <div class="card span-12"><span class="badge b-emerald">Invariant 7</span><h3>Audit Decisions, Not Hidden Reasoning</h3><p>Logs SHA-256 input hashes, evidence IDs, model/prompt versions, tool calls, OPA verdicts, and a short rationale (&le; 280 chars) — zero hidden chain-of-thought dumps, zero leaked API keys.</p></div>
+      </div>
+    </section>
+
+    <section id="phases">
+      <div class="sec-head">
+        <div class="sec-kicker">Complete Blueprint</div>
+        <h2>All 10 Build Phases</h2>
+        <p class="sec-sub">Every phase ships complete files, automated tests (including negative tests), a Red Review, and a living Build Ledger.</p>
+      </div>
+      <div class="phase-grid">
+        <a class="phase-card" href="phase-01-charter-and-architecture.md"><span class="pnum">PHASE 01</span><strong>Charter &amp; Architecture</strong><span>4-plane diagram, stack trade-offs, RAM/cost budget.</span></a>
+        <a class="phase-card" href="phase-02-dual-threat-model.md"><span class="pnum">PHASE 02</span><strong>Dual Threat Model</strong><span>STRIDE, ATT&amp;CK, OWASP ASI01–10 &amp; MITRE ATLAS.</span></a>
+        <a class="phase-card" href="phase-03-repository-and-contracts.md"><span class="pnum">PHASE 03</span><strong>Repository &amp; Contracts</strong><span>Pydantic v2 OCSF, 14 MCP schemas &amp; Rego v1 gate.</span></a>
+        <a class="phase-card" href="phase-04-cyber-range-and-telemetry.md"><span class="pnum">PHASE 04</span><strong>Cyber Range &amp; Telemetry</strong><span>Terraform VM, k3s, target app, Vector → OCSF.</span></a>
+        <a class="phase-card" href="phase-05-detection-and-enforcement.md"><span class="pnum">PHASE 05</span><strong>Detection &amp; eBPF</strong><span>Tetragon LSM, Falco, Sigma dual-translation, rollout.</span></a>
+        <a class="phase-card" href="phase-06-red-plane.md"><span class="pnum">PHASE 06</span><strong>Red Plane</strong><span>Caldera 5.3.0, STIX FTS5, 3 synthetic scenarios.</span></a>
+        <a class="phase-card" href="phase-07-blue-engine.md"><span class="pnum">PHASE 07</span><strong>Blue Agent Engine</strong><span>LangGraph, native ModelRouter, 50-injection eval set.</span></a>
+        <a class="phase-card" href="phase-08-judge-and-closed-loop.md"><span class="pnum">PHASE 08</span><strong>Judge &amp; Closed Loop</strong><span>MTTD/MTTR scorer, hash-chained ledger, PR loop.</span></a>
+        <a class="phase-card" href="phase-09-hardening-and-supply-chain.md"><span class="pnum">PHASE 09</span><strong>Hardening &amp; CI</strong><span>Non-root Docker, SPIRE mTLS, Trivy, SBOM, Cosign.</span></a>
+        <a class="phase-card" href="phase-10-compliance-crosswalk.md"><span class="pnum">PHASE 10</span><strong>Operations &amp; Showcase</strong><span>EU AI Act analysis, NIST/ISO/SOC 2, 4 runbooks.</span></a>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <div class="sec-kicker">Run Inside Ubuntu VM</div>
+        <h2>Reproducible Verification Commands</h2>
+        <p class="sec-sub">Never run on your host workstation directly — execute inside a dedicated Ubuntu 24.04 LTS VM (kernel &ge; 6.8, BTF enabled).</p>
+      </div>
+      <div class="code-wrap">
+        <button class="btn btn-sm copy-btn" id="copyBtn" type="button">Copy</button>
+        <pre class="mono" id="cmdBlock">sudo /usr/local/bin/verify-kernel-ebpf.sh
+python3 -m venv .venv &amp;&amp; . .venv/bin/activate
+make install
+make check-phase3
+pytest -v
+python3 infra/scripts/check_policy_drift.py
+vector test infra/telemetry/vector-ocsf.yaml
+bash cyber-range/tests/test_isolation.sh</pre>
+      </div>
+      <div class="status-note">
+        <strong>Honest Status Note:</strong> This repository ships complete, reviewed source blueprints (113+ files) and automated test suites.
+        Live VM benchmarks (<code>MTTD_stream</code>, <code>MTTD_indexer</code>, <code>MTTR</code>, 24 h benign soak, clean-VM rebuild time) are intentionally left
+        as <em>NOT YET MEASURED</em> until captured from a real VM run — no estimated or fabricated numbers are published.
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      AEGIS-LOOP · Licensed under Apache-2.0 (note: Redpanda runtime uses BSL 1.1; Apache Kafka KRaft documented as OSI drop-in).
+      · Compliance mappings denote <strong>readiness</strong>, not certification.
+    </div>
+  </footer>
+
+  <script>
+    const STEPS = [
+      {
+        num: "STEP 01", title: "Attack Missed",
+        plain: "Inside our pretend town, the friendly burglar tries reading a secret decoy file stored in an unusual folder. The original alarm only watches standard password files — so the break-in slips right past.",
+        tech: "Scenario S1 triggers Caldera ability 00000000-0000-4000-a000-000000000103 (T1552.001) reading /srv/fixture/custom_api_key.txt. Baseline Tetragon TracingPolicyNamespaced covers only /etc/shadow, leaving coverage_before = 0.75."
+      },
+      {
+        num: "STEP 02", title: "Rule Drafted",
+        plain: "The AI security assistant reviews typed clues (never raw error messages that could hide hacker tricks) and writes a cautious, watch-only draft rule for that secret folder.",
+        tech: "Tool-less Triage emits SanitizedTriageDTO (Invariant 2). Detection Engineer drafts a namespaced observe-mode Tetragon lsmhooks/file_open policy (action: Post) plus canonical Sigma YAML mapped for Wazuh 5.0.0 WCS and OpenSearch DSL."
+      },
+      {
+        num: "STEP 03", title: "Safety Tested",
+        plain: "Before touching anything live, the referee checks the draft rule against the pretend attack AND hundreds of normal customer requests to make sure nothing gets falsely blocked.",
+        tech: "ebpf-policies/rollout.py AST linter rejects alias bombs, fentry/fexit enforce hooks, protected namespaces, and NotIn selectors. Sandbox verifies attack detected, benign FP = 0, and regression failures = 0."
+      },
+      {
+        num: "STEP 04", title: "Human Approves",
+        plain: "Strong locks never turn on by themselves. A human sees an exact side-by-side summary card (not just AI persuasion) and decides whether to press Approve.",
+        tech: "OPA v1.23.3 (aegis_gate.rego) denies promote_policy_enforce without a valid AL3 human_approval_token_id, passing sandbox run, and non-empty podSelector. Auto-merge is hardcoded to False (anti-ASI09)."
+      },
+      {
+        num: "STEP 05", title: "Replay Blocked",
+        plain: "The friendly burglar retries the exact same break-in. This time the Linux operating system itself slams the door shut before a single character can be read.",
+        tech: "Tetragon v1.8.0 enforces lsmhooks/file_open synchronously via Override (argError: -1 -> -EPERM) paired with Sigkill — no LLM sits in the blocking path (Invariant 3)."
+      },
+      {
+        num: "STEP 06", title: "Proof Logged",
+        plain: "Every single step — from the missed break-in to the human approval and final block — is written into an un-erasable, numbered diary with a tamper seal.",
+        tech: "purple-judge scores MTTD_stream, MTTD_indexer, MTTR, coverage delta (+0.25), P/R/FPR, and cost/incident under one trace_id, appending to PostgreSQL 17.12 audit_ledger (INSERT-only + SHA-256 chain + Ed25519 checkpoints)."
+      }
+    ];
+
+    const PLANES = [
+      {
+        name: "Plane 1 · Red",
+        tag: "ns: red-plane",
+        summary: "Headless Apache Caldera 5.3.0 driven through an external, allowlist-only FastMCP wrapper (rejecting in-process mitre/mcp to keep OPA outside the runtime).",
+        bullets: ["SHA-256-pinned STIX 2.1 retrieval via read-only SQLite FTS5", "8 vetted synthetic non-exploit abilities across S1, S2, S3", "Default-deny NetworkPolicy — zero internet egress", "Drafted abilities stay enabled: false until human review"]
+      },
+      {
+        name: "Plane 2 · Telemetry",
+        tag: "ns: telemetry / kube-system",
+        summary: "Deterministic kernel sensors and audit pipelines running 100% independently of any AI model (Invariant 3).",
+        bullets: ["Cilium Tetragon v1.8.0 standalone on k3s + Flannel (Override + Sigkill)", "Falco v0.45.2 (modern_ebpf) for broad detection rules", "Vector v0.57.0 VRL normalizes logs to OCSF v1.10.0 (hex SHA-256)", "Redpanda v26.3.2 single-node bus → Wazuh 5.0.0 (OpenSearch 3 + native Sigma)"]
+      },
+      {
+        name: "Plane 3 · Blue",
+        tag: "ns: blue-mesh",
+        summary: "Stateful cyclical LangGraph 1.3.6 multi-agent engine wrapped behind a thin native ModelRouter (LiteLLM explicitly rejected after its Mar & Oct 2026 supply-chain compromises).",
+        bullets: ["Tool-less Triage node emits typed SanitizedTriageDTO only", "Budget caps: $30/mo ($27 kill-switch), $0.50/incident, 15 max steps", "Coalescing 60s priority queue + 3-error / 5-min circuit breaker", "60-case eval suite including 50 log-borne prompt injections"]
+      },
+      {
+        name: "Plane 4 · Judge & Gov",
+        tag: "ns: purple-judge",
+        summary: "Out-of-band authorization, tamper-evident auditing, scoring, and 3-tier kill switches outside every agent's write scope.",
+        bullets: ["OPA v1.23.3 (Rego v1) fail-closed gate synced with Python registry", "MLflow 3.19.0 (OTel GenAI v0.1.0) traces grouped by trace_id", "PostgreSQL 17.12 INSERT-only hash-chained ledger + Ed25519 checkpoints", "Tier 1 soft pause · Tier 2 OPA hard stop (<1s) · Tier 3 scale-zero (<10s)"]
+      }
+    ];
+
+    const loopBtns = document.getElementById("loopButtons");
+    const loopDetail = document.getElementById("loopDetail");
+    function renderStep(i) {
+      [...loopBtns.children].forEach((b, idx) => b.classList.toggle("active", idx === i));
+      const s = STEPS[i];
+      loopDetail.innerHTML =
+        `<div class="detail-box"><h4>Plain English</h4><p>${s.plain}</p></div>` +
+        `<div class="detail-box"><h4>Under the Hood</h4><p class="mono">${s.tech}</p></div>`;
+    }
+    STEPS.forEach((s, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "step-btn";
+      btn.innerHTML = `<div class="step-num">${s.num}</div><div class="step-title">${s.title}</div>`;
+      btn.onclick = () => renderStep(i);
+      loopBtns.appendChild(btn);
+    });
+    renderStep(0);
+
+    const planeTabs = document.getElementById("planeTabs");
+    const planeDetail = document.getElementById("planeDetail");
+    function renderPlane(i) {
+      [...planeTabs.children].forEach((b, idx) => b.classList.toggle("active", idx === i));
+      const p = PLANES[i];
+      planeDetail.innerHTML =
+        `<span class="badge b-cyan">${p.tag}</span><h3>${p.name}</h3><p style="margin-bottom:12px;">${p.summary}</p>` +
+        `<ul style="padding-left:20px; color:var(--muted); font-size:0.92rem; display:grid; gap:6px;">` +
+        p.bullets.map(b => `<li>${b}</li>`).join("") + `</ul>`;
+    }
+    PLANES.forEach((p, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab";
+      btn.textContent = p.name;
+      btn.onclick = () => renderPlane(i);
+      planeTabs.appendChild(btn);
+    });
+    renderPlane(0);
+
+    document.getElementById("themeToggle").onclick = () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    };
+    document.getElementById("copyBtn").onclick = async () => {
+      const txt = document.getElementById("cmdBlock").textContent;
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = "Copy"), 1500);
+      } catch {}
+    };
+  </script>
+</body>
+</html>

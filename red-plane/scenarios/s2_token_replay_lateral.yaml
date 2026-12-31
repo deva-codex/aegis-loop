@@ -1,0 +1,21 @@
+scenario_id: S2
+name: Identity Token Replay & Lateral Movement
+target_namespace: range-dev
+target_pod_label: app=worker
+expected_baseline_gap: "00000000-0000-4000-a000-000000000203"
+stages:
+  - order: 1
+    ability_id: "00000000-0000-4000-a000-000000000201"
+    attack_id: T1046
+    expected_baseline: detected
+    expected_after_loop: detected
+  - order: 2
+    ability_id: "00000000-0000-4000-a000-000000000202"
+    attack_id: T1552.007
+    expected_baseline: detected
+    expected_after_loop: blocked
+  - order: 3
+    ability_id: "00000000-0000-4000-a000-000000000203"
+    attack_id: T1550.001
+    expected_baseline: missed
+    expected_after_loop: detected

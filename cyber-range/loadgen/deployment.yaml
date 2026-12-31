@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: benign-loadgen
+  namespace: range-dev
+  labels:
+    app: benign-loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: benign-loadgen
+  template:
+    metadata:
+      labels:
+        app: benign-loadgen
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loadgen
+          image: aegis-loop/benign-loadgen:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["--loop", "--duration", "300", "--rps", "2.0"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: 100m
+              memory: 96Mi

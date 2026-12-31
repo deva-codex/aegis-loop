@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local env
+.env
+*.pem
+*.key
+!tests/fixtures/*.pub
+
+# Runtime state & artifacts
+contracts/generated/
+*.db
+*.sqlite
+mlruns/
+.terraform/
+*.tfstate*
+kubeconfig*
