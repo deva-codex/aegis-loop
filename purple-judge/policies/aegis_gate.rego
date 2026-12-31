@@ -193,30 +193,30 @@ deny contains "INVALID_TARGET_NAMESPACE" if {
 # 8. Rate limiting (ASI08) — fail closed if counter omitted
 deny contains "RATE_COUNTER_REQUIRED" if {
 	spec
-	not is_number(input.recent_count)
+	not is_number(object.get(input, "recent_count", null))
 }
 
 deny contains "RATE_LIMIT_EXCEEDED" if {
 	spec
-	is_number(input.recent_count)
+	is_number(object.get(input, "recent_count", null))
 	input.recent_count >= spec.max_rate
 }
 
 # 9. TTL bound (Invariant 5) — fail closed if TTL omitted
 deny contains "TTL_REQUIRED" if {
 	spec.max_ttl > 0
-	not is_number(input.ttl_seconds)
+	not is_number(object.get(input, "ttl_seconds", null))
 }
 
 deny contains "TTL_EXCEEDS_LIMIT" if {
 	spec.max_ttl > 0
-	is_number(input.ttl_seconds)
+	is_number(object.get(input, "ttl_seconds", null))
 	input.ttl_seconds > spec.max_ttl
 }
 
 deny contains "TTL_TOO_SHORT" if {
 	spec.max_ttl > 0
-	is_number(input.ttl_seconds)
+	is_number(object.get(input, "ttl_seconds", null))
 	input.ttl_seconds < 60
 }
 
