@@ -365,7 +365,7 @@ def test_mcp_negative_inputs_rejected() -> None:
         IsolatePodInput(
             trace_id=uuid4(),
             incident_id=uuid4(),
-            namespace="kube-system",  # type: ignore[arg-type]
+            namespace="kube-system",
             pod_name="coredns",
             reason_code=ThreatCategory.LATERAL_MOVEMENT,
             evidence_ids=[uuid4()],
@@ -378,7 +378,7 @@ def test_mcp_negative_inputs_rejected() -> None:
             artifact_id=uuid4(),
             namespace="range-dev",
             policy_name="p1",
-            action_mode="Sigkill",  # type: ignore[arg-type]
+            action_mode="Sigkill",
         )
 
     with pytest.raises(ValidationError, match="fentry/fexit"):
@@ -425,7 +425,7 @@ def test_mcp_negative_inputs_rejected() -> None:
             namespace="range-prod",
             policy_name="p1",
             sandbox_run_id=uuid4(),
-            human_approval_token_id=None,  # type: ignore[arg-type]
+            human_approval_token_id=None,
             enforcement_action="OverrideAndSigkill",
         )
 
@@ -454,7 +454,7 @@ def test_mcp_negative_inputs_rejected() -> None:
             technique_id="T1059.004",
             description_sha256=HASH_A,
             yaml_body="id: draft-1\nname: test\ntactic: execution\n",
-            enabled=True,  # type: ignore[arg-type]
+            enabled=True,
         )
 
 
