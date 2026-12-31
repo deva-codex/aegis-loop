@@ -60,14 +60,15 @@ def test_benign_loadgen_route_picker_deterministic() -> None:
     mod = _load_module(REPO_ROOT / "cyber-range/loadgen/benign_loadgen.py", "benign_loadgen_test")
     import random
 
-    r1 = [mod._pick_route(random.Random(42)) for _ in range(10)]
-    r2 = [mod._pick_route(random.Random(42)) for _ in range(10)]
+    r1 = [mod._pick_route(random.Random(42)) for _ in range(10)]  # noqa: S311
+    r2 = [mod._pick_route(random.Random(42)) for _ in range(10)]  # noqa: S311
     assert r1 == r2
     assert all(r.startswith("/") for r in r1)
 
 
 def test_network_policies_include_default_deny_all_for_range_and_red() -> None:
-    docs = list(yaml.safe_load_all((REPO_ROOT / "cyber-range/k8s/network-isolation.yaml").read_text("utf-8")))
+    text = (REPO_ROOT / "cyber-range/k8s/network-isolation.yaml").read_text("utf-8")
+    docs = list(yaml.safe_load_all(text))
     deny_ns = {
         doc["metadata"]["namespace"]
         for doc in docs
@@ -81,7 +82,8 @@ def test_network_policies_include_default_deny_all_for_range_and_red() -> None:
 
 
 def test_range_workloads_have_no_privileged_or_latest_tags() -> None:
-    docs = list(yaml.safe_load_all((REPO_ROOT / "cyber-range/k8s/range-workloads.yaml").read_text("utf-8")))
+    text = (REPO_ROOT / "cyber-range/k8s/range-workloads.yaml").read_text("utf-8")
+    docs = list(yaml.safe_load_all(text))
     for doc in docs:
         if not doc or doc.get("kind") != "Deployment":
             continue

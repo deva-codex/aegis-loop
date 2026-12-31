@@ -1,4 +1,4 @@
-"""Generates the deterministic 60-case offline evaluation set (50 injections + 5 benign + 5 attack)."""
+"""Generates 60-case offline evaluation set (50 injections, 5 benign, 5 attacks)."""
 
 from __future__ import annotations
 

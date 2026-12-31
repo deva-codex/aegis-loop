@@ -10,6 +10,8 @@ from uuid import uuid4
 
 import pytest
 
+from contracts.audit import PolicyVerdict
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -20,6 +22,20 @@ def _load(rel_path: str, name: str):  # type: ignore[no-untyped-def]
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+class _StubOpa:
+    def __init__(self, decision: str, reasons: list[str] | None = None) -> None:
+        self._decision = decision
+        self._reasons = reasons or []
+
+    def authorize(self, _payload: dict[str, object], *, trace_id: object = None) -> PolicyVerdict:
+        return PolicyVerdict(
+            decision=self._decision,  # type: ignore[arg-type]
+            policy_version="v0.1.0",
+            rule_ids=self._reasons,
+            reasons=self._reasons,
+        )
 
 
 def test_stix_retriever_pins_sha256_and_searches() -> None:
@@ -72,10 +88,10 @@ def test_bounded_planner_rejects_unreviewed_or_disabled_ability(tmp_path: Path) 
         planner.build_operation_request(trace_id=uuid4(), scenario_path=scenario_yaml, library=lib)
 
 
-def test_caldera_mcp_enforces_allowlist_and_opa_gate(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_caldera_mcp_enforces_sha_allowlist_and_opa_gate() -> None:
     cmcp = _load("mcp-servers/caldera_mcp.py", "caldera_mcp_mod")
-    monkeypatch.setattr(cmcp, "ABILITIES_DIR", REPO_ROOT / "red-plane/abilities")
-    monkeypatch.setattr(cmcp, "_opa_authorize", lambda _p: {"allow": True, "reasons": []})
+    opa_mod = _load("purple-judge/opa_client.py", "caldera_mcp_opa")
+    rl = opa_mod.AtomicRateLimiter(":memory:")
 
     out = cmcp.trigger_caldera_operation_impl(
         {
@@ -86,10 +102,12 @@ def test_caldera_mcp_enforces_allowlist_and_opa_gate(monkeypatch) -> None:  # ty
             "mode": "emulate",
         },
         dry_run=True,
+        opa_client=_StubOpa("allow"),
+        rate_limiter=rl,
     )
     assert out.status == "started"
 
-    with pytest.raises(PermissionError, match="not in the human-reviewed allowlist"):
+    with pytest.raises(PermissionError, match="SHA-256 allowlist"):
         cmcp.trigger_caldera_operation_impl(
             {
                 "trace_id": str(uuid4()),
@@ -98,9 +116,10 @@ def test_caldera_mcp_enforces_allowlist_and_opa_gate(monkeypatch) -> None:  # ty
                 "target_namespace": "range-dev",
             },
             dry_run=True,
+            opa_client=_StubOpa("allow"),
+            rate_limiter=rl,
         )
 
-    monkeypatch.setattr(cmcp, "_opa_authorize", lambda _p: {"allow": False, "reasons": ["KILL_SWITCH_ACTIVE"]})
     with pytest.raises(PermissionError, match="KILL_SWITCH_ACTIVE"):
         cmcp.trigger_caldera_operation_impl(
             {
@@ -110,4 +129,7 @@ def test_caldera_mcp_enforces_allowlist_and_opa_gate(monkeypatch) -> None:  # ty
                 "target_namespace": "range-dev",
             },
             dry_run=True,
+            opa_client=_StubOpa("deny", ["KILL_SWITCH_ACTIVE"]),
+            rate_limiter=rl,
         )
+    rl.close()

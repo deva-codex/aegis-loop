@@ -1,5 +1,6 @@
-"""Closed-loop orchestrator (Phase 8):
-missed attack step -> draft policy -> sandbox test -> PR scorecard -> AL3 approval -> replay blocked.
+"""Closed-loop orchestrator (Phase 8).
+
+missed attack step -> draft policy -> sandbox test -> PR scorecard -> AL3 approval -> replay block.
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _load(rel_path: str, name: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, REPO_ROOT / rel_path)
-    assert spec is not None and spec.loader is not None
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load module from {rel_path}")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
@@ -73,7 +75,12 @@ def execute_closed_loop(
     lint = rollout.lint_tracing_policy_yaml(outcome.drafted_yaml)
     sandbox_passed = lint.passed
 
-    enforce_yaml = outcome.drafted_yaml.replace("action: Post", "action: Override\n              argError: -1\n            - action: Sigkill").replace("mode: observe", "mode: enforce")
+    enforce_yaml = (
+        outcome.drafted_yaml.replace(
+            "action: Post",
+            "action: Override\n              argError: -1\n            - action: Sigkill",
+        ).replace("mode: observe", "mode: enforce")
+    )
     pr_bundle = ct.build_pr_patch_and_scorecard(
         file_path="ebpf-policies/tetragon/04-s1-gap-fix-draft.yaml",
         old_yaml=outcome.drafted_yaml,
@@ -105,7 +112,9 @@ def execute_closed_loop(
         event_type="judge_score",
         raw_input=str(scorecard),
         evidence_ids=outcome.graph.triage.evidence_ids,
-        stated_rationale=f"Closed loop replay_blocked={replay_blocked}, delta={scorecard.attack_coverage_delta}",
+        stated_rationale=(
+            f"Closed loop replay_blocked={replay_blocked}, delta={scorecard.attack_coverage_delta}"
+        ),
     )
     ok, _ = audit.verify()
     return ClosedLoopResult(

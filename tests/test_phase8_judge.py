@@ -40,14 +40,38 @@ def test_scorer_and_full_s1_closed_loop() -> None:
     baseline = [
         scorer.StepGroundTruth("a1", "T1059.004", 0.0, stream_detected_at_s=0.4),
         scorer.StepGroundTruth("a2", "T1611", 2.0, stream_detected_at_s=2.6),
-        scorer.StepGroundTruth("a3", "T1552.001", 4.0, stream_detected_at_s=None, blocked_at_s=None),
+        scorer.StepGroundTruth(
+            "a3", "T1552.001", 4.0, stream_detected_at_s=None, blocked_at_s=None
+        ),
         scorer.StepGroundTruth("a4", "T1041", 6.0, stream_detected_at_s=6.5),
     ]
     replay = [
-        scorer.StepGroundTruth("a1", "T1059.004", 100.0, stream_detected_at_s=100.2, blocked_at_s=100.2, enforcement_latency_ms=4.1),
+        scorer.StepGroundTruth(
+            "a1",
+            "T1059.004",
+            100.0,
+            stream_detected_at_s=100.2,
+            blocked_at_s=100.2,
+            enforcement_latency_ms=4.1,
+        ),
         scorer.StepGroundTruth("a2", "T1611", 102.0, stream_detected_at_s=102.3),
-        scorer.StepGroundTruth("a3", "T1552.001", 104.0, stream_detected_at_s=104.1, indexer_detected_at_s=130.0, blocked_at_s=104.1, enforcement_latency_ms=3.2),
-        scorer.StepGroundTruth("a4", "T1041", 106.0, stream_detected_at_s=106.2, blocked_at_s=106.2, enforcement_latency_ms=2.8),
+        scorer.StepGroundTruth(
+            "a3",
+            "T1552.001",
+            104.0,
+            stream_detected_at_s=104.1,
+            indexer_detected_at_s=130.0,
+            blocked_at_s=104.1,
+            enforcement_latency_ms=3.2,
+        ),
+        scorer.StepGroundTruth(
+            "a4",
+            "T1041",
+            106.0,
+            stream_detected_at_s=106.2,
+            blocked_at_s=106.2,
+            enforcement_latency_ms=2.8,
+        ),
     ]
 
     missed_ev = FileActivityEvent(
@@ -73,7 +97,7 @@ def test_scorer_and_full_s1_closed_loop() -> None:
         missed_event=missed_ev,
         baseline_steps=baseline,
         replay_steps=replay,
-        gap_secret_path="/srv/fixture/custom_api_key.txt",
+        gap_secret_path="/srv/fixture/custom_api_key.txt",  # noqa: S106
         human_approved=False,
         cost_usd=0.14,
     )
@@ -85,7 +109,7 @@ def test_scorer_and_full_s1_closed_loop() -> None:
         missed_event=missed_ev,
         baseline_steps=baseline,
         replay_steps=replay,
-        gap_secret_path="/srv/fixture/custom_api_key.txt",
+        gap_secret_path="/srv/fixture/custom_api_key.txt",  # noqa: S106
         human_approved=True,
         cost_usd=0.14,
     )

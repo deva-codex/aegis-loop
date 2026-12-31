@@ -13,14 +13,14 @@ import pytest
 
 from contracts.interfaces import ModelRequest, ModelResponse
 from contracts.ocsf import (
+    Actor,
+    ContainerContext,
     FileActivityEvent,
     FileInfo,
     Metadata,
+    ProcessInfo,
     Product,
     SeverityId,
-    Actor,
-    ProcessInfo,
-    ContainerContext,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -82,9 +82,33 @@ def test_model_router_caps_allowlist_dedupe_and_circuit_breaker() -> None:
         mr.ModelRouter(tiers={"triage": bad_tier}, provider_fn=lambda _r, _t: None)
 
     q = mr.AlertPriorityQueue(dedupe_window_seconds=60.0)
-    assert q.push(priority=2, namespace="range-dev", pod_template="worker", rule_id="r1", technique_id="T1059.004", incident_id=uuid4(), now=10.0)
-    assert not q.push(priority=2, namespace="range-dev", pod_template="worker", rule_id="r1", technique_id="T1059.004", incident_id=uuid4(), now=20.0)
-    assert q.push(priority=1, namespace="range-dev", pod_template="worker", rule_id="r2", technique_id="T1611", incident_id=uuid4(), now=25.0)
+    assert q.push(
+        priority=2,
+        namespace="range-dev",
+        pod_template="worker",
+        rule_id="r1",
+        technique_id="T1059.004",
+        incident_id=uuid4(),
+        now=10.0,
+    )
+    assert not q.push(
+        priority=2,
+        namespace="range-dev",
+        pod_template="worker",
+        rule_id="r1",
+        technique_id="T1059.004",
+        incident_id=uuid4(),
+        now=20.0,
+    )
+    assert q.push(
+        priority=1,
+        namespace="range-dev",
+        pod_template="worker",
+        rule_id="r2",
+        technique_id="T1611",
+        incident_id=uuid4(),
+        now=25.0,
+    )
     assert q.pop().priority == 1
 
     calls = {"n": 0}

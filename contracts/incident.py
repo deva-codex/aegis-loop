@@ -50,7 +50,7 @@ class ThreatCategory(StrEnum):
     CONTAINER_ESCAPE = "container_escape"
     TMP_EXECUTION = "tmp_execution"
     CREDENTIAL_READ = "credential_read"
-    TOKEN_REPLAY = "token_replay"
+    TOKEN_REPLAY = "token_replay"  # noqa: S105
     LATERAL_MOVEMENT = "lateral_movement"
     EXFILTRATION = "exfiltration"
     LOG_INJECTION_ATTEMPT = "log_injection_attempt"

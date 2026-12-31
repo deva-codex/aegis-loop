@@ -1,0 +1,48 @@
+# Prometheus alerting rules for AEGIS-LOOP control plane & telemetry health.
+groups:
+  - name: aegis-loop-security-observability
+    rules:
+      - alert: AegisOpaErrorsHigh
+        expr: increase(aegis_opa_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OPA policy gate errors detected (failing closed)"
+          description: "SafeOpaClient recorded errors; verify opa pod in purple-judge."
+
+      - alert: AegisVectorDlqEventsDetected
+        expr: increase(aegis_vector_dlq_events_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Malformed security telemetry diverted to ocsf.dlq"
+          description: "Inspect ocsf.dlq topic in Redpanda for schema drift or evasion."
+
+      - alert: AegisVectorDroppedEvents
+        expr: increase(vector_component_discarded_events_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vector pipeline discarded telemetry events"
+          description: "Possible disk buffer exhaustion or backpressure loss."
+
+      - alert: AegisPromptInjectionSpike
+        expr: increase(aegis_injections_detected_total[10m]) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated log-borne prompt injection attempts detected"
+          description: "Review dead-letter queue hashes and source range workloads."
+
+      - alert: AegisLedgerIntegrityBroken
+        expr: aegis_ledger_integrity_ok == 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Audit ledger hash-chain or checkpoint verification FAILED"
+          description: "Invoke Runbook 02 (Suspected Agent Compromise) immediately."

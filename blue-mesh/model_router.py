@@ -14,8 +14,9 @@ import hashlib
 import heapq
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Literal
+from typing import Literal
 from uuid import UUID
 
 from contracts.interfaces import ModelRequest, ModelResponse
@@ -150,10 +151,9 @@ class ModelRouter:
         system_prompt_cached: bool,
     ) -> float:
         in_rate = tier.cached_input_per_1m_usd if system_prompt_cached else tier.input_per_1m_usd
-        return round(
-            (input_tokens / 1_000_000.0) * in_rate + (output_tokens / 1_000_000.0) * tier.output_per_1m_usd,
-            6,
-        )
+        in_cost = (input_tokens / 1_000_000.0) * in_rate
+        out_cost = (output_tokens / 1_000_000.0) * tier.output_per_1m_usd
+        return round(in_cost + out_cost, 6)
 
     async def invoke(self, request: ModelRequest) -> ModelResponse:
         now = time.monotonic()

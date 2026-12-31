@@ -42,7 +42,10 @@ class StixRetriever:
         self._conn.execute(
             """
             CREATE VIRTUAL TABLE IF NOT EXISTS stix_fts
-            USING fts5(stix_id, technique_id, name, description, content='stix_docs', content_rowid='rowid')
+            USING fts5(
+                stix_id, technique_id, name, description,
+                content='stix_docs', content_rowid='rowid'
+            )
             """
         )
         self._conn.commit()
@@ -107,7 +110,8 @@ class StixRetriever:
             if not safe_kw.strip():
                 return []
             rows = self._conn.execute(
-                "SELECT d.stix_id, d.technique_id, d.name, d.tactics, d.title_sha256, d.bundle_sha256 "
+                "SELECT d.stix_id, d.technique_id, d.name, d.tactics, d.title_sha256,"
+                " d.bundle_sha256 "
                 "FROM stix_fts f JOIN stix_docs d ON f.stix_id = d.stix_id "
                 "WHERE stix_fts MATCH ? LIMIT ?",
                 (f'"{safe_kw}"', limit),

@@ -202,7 +202,9 @@ class DraftTetragonPolicyInput(StrictToolModel):
             if token in lowered:
                 raise ValueError(f"Forbidden token in TracingPolicy YAML: {token}")
         if "fentry" in lowered or "fexit" in lowered:
-            raise ValueError("fentry/fexit hooks cannot carry enforcement actions; use kprobe or lsm_hook")
+            raise ValueError(
+                "fentry/fexit hooks cannot carry enforcement actions; use kprobe or lsm_hook"
+            )
         parsed = yaml.safe_load(value)
         if not isinstance(parsed, dict):
             raise ValueError("TracingPolicy YAML must parse to a mapping")
@@ -430,7 +432,16 @@ class ToolPermissionSpec(StrictToolModel):
         "k8s-mcp",
         "caldera-mcp",
     ]
-    effect: Literal["read", "propose", "test", "apply_observe", "apply_enforce", "contain", "restore", "emulate"]
+    effect: Literal[
+        "read",
+        "propose",
+        "test",
+        "apply_observe",
+        "apply_enforce",
+        "contain",
+        "restore",
+        "emulate",
+    ]
     al_range_dev_default: AutonomyLevel
     al_range_dev_al4_optin: AutonomyLevel
     al_range_prod: AutonomyLevel | Literal["DENY"]

@@ -1,7 +1,5 @@
 # Single-node Redpanda v26.3.2 (Kafka-compatible EventBus, BSL 1.1 license).
-# Swap-in OSI alternative behind EventBusProtocol: Apache Kafka KRaft (requires ~4-5 GiB RAM).
-# Verify image digest before production/CI pinning (Phase 9):
-#   docker pull redpandadata/redpanda:v26.3.2 && docker inspect --format='{{index .RepoDigests 0}}' redpandadata/redpanda:v26.3.2
+# Hardened for Trivy KSV-0014 / KSV-0118 (non-root, readOnlyRootFilesystem, drop ALL).
 apiVersion: v1
 kind: Service
 metadata:
@@ -36,10 +34,14 @@ spec:
       labels:
         app: redpanda
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
+        runAsGroup: 101
         fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redpanda
           image: redpandadata/redpanda:v26.3.2
@@ -62,6 +64,11 @@ spec:
             - --advertise-kafka-addr
             - internal://redpanda.telemetry.svc.cluster.local:9092
             - --default-log-level=warn
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: kafka
               containerPort: 9092
@@ -83,6 +90,17 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/redpanda/data
+            - name: config-tmp
+              mountPath: /etc/redpanda
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config-tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -101,10 +119,22 @@ spec:
   backoffLimit: 10
   template:
     spec:
+      automountServiceAccountToken: false
       restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: rpk-init
           image: redpandadata/redpanda:v26.3.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           command:
             - /bin/sh
             - -c
@@ -112,7 +142,14 @@ spec:
               set -eu
               BROKER="redpanda.telemetry.svc.cluster.local:9092"
               until rpk cluster info -X brokers="$BROKER" >/dev/null 2>&1; do sleep 3; done
-              for t in ocsf.raw ocsf.normalized ocsf.findings k8s.audit; do
+              for t in ocsf.raw ocsf.normalized ocsf.findings ocsf.dlq k8s.audit; do
                 rpk topic create "$t" -p 1 -r 1 -X brokers="$BROKER" -c retention.ms=604800000 || true
               done
               rpk topic list -X brokers="$BROKER"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

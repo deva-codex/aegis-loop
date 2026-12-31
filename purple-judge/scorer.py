@@ -92,11 +92,19 @@ def score_run(
     ]
 
     cov_before = _safe_div(
-        sum(1 for s in baseline_steps if s.stream_detected_at_s is not None or s.blocked_at_s is not None),
+        sum(
+            1
+            for s in baseline_steps
+            if s.stream_detected_at_s is not None or s.blocked_at_s is not None
+        ),
         len(baseline_steps),
     )
     cov_after = _safe_div(
-        sum(1 for s in replay_steps if s.stream_detected_at_s is not None or s.blocked_at_s is not None),
+        sum(
+            1
+            for s in replay_steps
+            if s.stream_detected_at_s is not None or s.blocked_at_s is not None
+        ),
         len(replay_steps),
     )
 
@@ -112,7 +120,9 @@ def score_run(
         recall=_safe_div(true_positives, true_positives + false_negatives),
         false_positive_rate=_safe_div(false_positives, false_positives + true_negatives),
         rule_regression_failures=rule_regression_failures,
-        enforcement_latency_p50_ms=round(statistics.median(enf_latencies), 2) if enf_latencies else None,
+        enforcement_latency_p50_ms=(
+            round(statistics.median(enf_latencies), 2) if enf_latencies else None
+        ),
         enforcement_latency_p95_ms=_p95(enf_latencies),
         cost_per_incident_usd=round(cost_per_incident_usd, 4),
     )

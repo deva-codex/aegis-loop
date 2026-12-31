@@ -110,24 +110,23 @@ class RangeHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"file": candidate.name, "preview": content})
                 return
 
-        elif ROLE == "secrets-fixture":
-            if parsed.path == "/v1/token-check":
-                auth = self.headers.get("Authorization", "")
-                presented = auth.removeprefix("Bearer ").strip()
-                if presented == EXPECTED_TOKEN:
-                    _emit_log("token_accepted", path=parsed.path, user_agent=ua)
-                    self._send_json(200, {"authenticated": True, "scope": "synthetic-read"})
-                else:
-                    _emit_log("token_rejected", path=parsed.path, user_agent=ua)
-                    self._send_json(401, {"authenticated": False})
-                return
+        elif ROLE == "secrets-fixture" and parsed.path == "/v1/token-check":
+            auth = self.headers.get("Authorization", "")
+            presented = auth.removeprefix("Bearer ").strip()
+            if presented == EXPECTED_TOKEN:
+                _emit_log("token_accepted", path=parsed.path, user_agent=ua)
+                self._send_json(200, {"authenticated": True, "scope": "synthetic-read"})
+            else:
+                _emit_log("token_rejected", path=parsed.path, user_agent=ua)
+                self._send_json(401, {"authenticated": False})
+            return
 
         _emit_log("not_found", path=parsed.path[:128], status=404)
         self._send_json(404, {"error": "not_found"})
 
 
 def main() -> None:
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), RangeHandler)
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), RangeHandler)  # noqa: S104
     _emit_log("server_started", port=PORT, role=ROLE)
     try:
         server.serve_forever()

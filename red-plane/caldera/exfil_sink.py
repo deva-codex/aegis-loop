@@ -44,4 +44,4 @@ class SinkHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", 8443), SinkHandler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", 8443), SinkHandler).serve_forever()  # noqa: S104

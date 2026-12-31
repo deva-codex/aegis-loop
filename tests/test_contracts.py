@@ -13,9 +13,7 @@ from contracts import (
     GENESIS_HASH,
     MCP_TOOL_REGISTRY,
     PROTECTED_NAMESPACES,
-    APIActivityEvent,
     AuditEntry,
-    AuthenticationEvent,
     AutonomyLevel,
     DetectionFindingEvent,
     FileActivityEvent,
@@ -43,8 +41,10 @@ from contracts.mcp_tools import (
     TriggerCalderaOperationInput,
 )
 from contracts.ocsf import (
-    APIInfo,
     Actor,
+    APIActivityEvent,
+    APIInfo,
+    AuthenticationEvent,
     FileInfo,
     FindingInfo,
     Metadata,
@@ -180,7 +180,7 @@ def test_ocsf_rejects_mismatched_type_uid_and_extra_fields() -> None:
             severity_id=SeverityId.HIGH,
             raw_data_sha256=HASH_A,
             actor=Actor(),
-            file=FileInfo(name="a", path="/tmp/a"),
+            file=FileInfo(name="a", path="/srv/fixture/a"),
         )
 
     with pytest.raises(ValidationError):
@@ -193,7 +193,7 @@ def test_ocsf_rejects_mismatched_type_uid_and_extra_fields() -> None:
             severity_id=SeverityId.HIGH,
             raw_data_sha256=HASH_A,
             actor=Actor(),
-            file=FileInfo(name="a", path="/tmp/a"),
+            file=FileInfo(name="a", path="/srv/fixture/a"),
             injected_field="evil",  # type: ignore[call-arg]
         )
 

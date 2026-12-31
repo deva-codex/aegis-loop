@@ -62,7 +62,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>📦 Honest Project Status</h3>
-      All <strong>10 build phases</strong> are authored in this repo with automated tests, runbooks, and compliance crosswalks. Live VM benchmarks are left as <code>[NOT YET MEASURED]</code> until captured from a real VM run — zero invented metrics.
+      <strong>Reference Blueprint &amp; Tested Core Engine — Not Yet a Production Control.</strong> All 10 phases + hardened core security modules run automated CI checks on Ubuntu 24.04. Live VM benchmarks remain <code>[NOT YET MEASURED]</code> until published with reproducible artifacts and git SHA.
     </td>
   </tr>
 </table>
@@ -157,7 +157,7 @@ flowchart LR
 - **Rejected in-process `mitre/mcp`** (ADR-005): Wrapped headless Caldera REST v2 externally in `mcp-servers/caldera_mcp.py` so OPA stays strictly outside the agent runtime.
 - **Rejected separate OpenSearch, ClickHouse & self-hosted Langfuse** (ADR-003): Wazuh `5.0.0` already embeds OpenSearch 3; self-hosted Langfuse requires ≥ 16 GiB RAM — impossible alongside Wazuh on one 32 GB box. Chose **MLflow `3.19.0`** (`OTel GenAI v0.1.0`) + shared **PostgreSQL `17.12`** (isolated DB roles).
 - **Wazuh `5.0.0` + Sigma dual-path** (ADR-008): Wazuh 5.0.0 (Dec 15, 2026) added native Sigma-compatible Security Analytics inside the indexer; we test both WCS-mapped Sigma YAML and `pySigma v2.5.0` OpenSearch DSL.
-- **Full ADR index:** [docs/adr-index.md](docs/adr-index.md) · **Living Ledger:** [docs/build-ledger.yaml](docs/build-ledger.yaml)
+- **Full ADR index:** [docs/adr-index.md](docs/adr-index.md) · **Security Hardening Audit:** [docs/security-hardening-audit.md](docs/security-hardening-audit.md) · **Ledger Verification Spec:** [docs/ledger-verification-spec.md](docs/ledger-verification-spec.md) · **Living Ledger:** [docs/build-ledger.yaml](docs/build-ledger.yaml)
 
 </details>
 

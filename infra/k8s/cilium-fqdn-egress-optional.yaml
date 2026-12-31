@@ -1,0 +1,31 @@
+# Optional CiliumNetworkPolicy (use ONLY if migrating k3s from Flannel to Cilium CNI).
+# Enforces L7 FQDN-based egress directly in eBPF without a separate forward proxy pod.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blue-mesh-llm-fqdn-egress
+  namespace: blue-mesh
+spec:
+  endpointSelector:
+    matchLabels:
+      app: blue-mesh
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: ANY}
+          rules:
+            dns:
+              - matchName: "api.anthropic.com"
+              - matchName: "api.openai.com"
+              - matchName: "generativelanguage.googleapis.com"
+    - toFQDNs:
+        - matchName: "api.anthropic.com"
+        - matchName: "api.openai.com"
+        - matchName: "generativelanguage.googleapis.com"
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}

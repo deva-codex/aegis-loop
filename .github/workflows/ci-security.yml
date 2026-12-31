@@ -10,8 +10,7 @@ permissions:
   security-events: write
   id-token: write
 
-# NOTE: Pin every third-party action below to its immutable 40-char commit SHA before public release
-# (lesson from Oct 2026 LiteLLM supply-chain compromise).
+# NOTE: Pin every third-party action below to its immutable 40-char commit SHA before public release.
 jobs:
   contracts-and-agentic-redteam:
     runs-on: ubuntu-24.04
@@ -23,15 +22,26 @@ jobs:
       - name: Install dev dependencies
         run: python -m pip install -e ".[dev]"
       - name: Ruff lint
-        run: ruff check contracts tests blue-mesh purple-judge red-plane ebpf-policies mcp-servers cyber-range
+        run: >
+          ruff check contracts tests blue-mesh purple-judge red-plane
+          ebpf-policies mcp-servers cyber-range
       - name: Mypy strict (contracts)
         run: mypy contracts tests/test_contracts.py
       - name: Policy drift check (Python Registry vs OPA Rego)
         run: python infra/scripts/check_policy_drift.py
-      - name: Full pytest + 50-case prompt-injection red-team regression
+      - name: Full pytest + E2E + 50-case prompt-injection regression
         run: pytest -v
       - name: Export deterministic JSON Schemas & SHA-256 manifest
         run: python -m contracts.export_schemas
+      - name: Generate Python CycloneDX SBOM (artifact)
+        run: |
+          python -m pip install cyclonedx-bom
+          cyclonedx-py environment -o sbom-python.cdx.json
+      - name: Upload Python SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-python-cyclonedx
+          path: sbom-python.cdx.json
       - name: Install OPA v1.23.3 & run Rego tests
         run: |
           curl -sSLo opa https://openpolicyagent.org/downloads/v1.23.3/opa_linux_amd64_static
@@ -51,7 +61,8 @@ jobs:
       - name: Semgrep SAST scan
         run: |
           python -m pip install semgrep
-          semgrep --config p/python --config p/owasp-top-ten --error contracts blue-mesh mcp-servers purple-judge cyber-range
+          semgrep --config p/python --config p/owasp-top-ten --error \
+            contracts blue-mesh mcp-servers purple-judge cyber-range
 
   build-sbom-and-sign:
     runs-on: ubuntu-24.04
@@ -67,7 +78,7 @@ jobs:
           image-ref: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
           severity: HIGH,CRITICAL
           exit-code: "1"
-      - name: Generate CycloneDX SBOM
+      - name: Generate container CycloneDX SBOM
         uses: anchore/sbom-action@v0.24.4
         with:
           image: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
@@ -75,7 +86,7 @@ jobs:
           output-file: sbom-target-api.cdx.json
       - name: Install Cosign (v4 installer for Cosign v3+)
         uses: sigstore/cosign-installer@v4
-      - name: Sign artifact digest (keyless OIDC — requires push to GHCR)
+      - name: Verify keyless signing command readiness
         run: |
-          echo "Signing step activates once registry push is enabled:"
+          echo "Signing activates once GHCR push is enabled:"
           echo "cosign sign --yes ghcr.io/${{ github.repository }}/target-api@${IMAGE_DIGEST}"

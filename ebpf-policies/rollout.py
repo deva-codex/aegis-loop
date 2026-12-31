@@ -78,7 +78,9 @@ def lint_tracing_policy_yaml(yaml_text: str) -> LintResult:
         if not isinstance(pod_sel, dict) or not pod_sel.get("matchLabels"):
             errors.append("podSelector.matchLabels must be non-empty")
     elif kind == "TracingPolicy":
-        errors.append("Prefer TracingPolicyNamespaced; cluster-scoped policies require explicit waiver")
+        errors.append(
+            "Prefer TracingPolicyNamespaced; cluster-scoped policies require explicit waiver"
+        )
 
     for forbidden_hook in ("fentry", "fexit"):
         if forbidden_hook in spec:

@@ -190,7 +190,9 @@ class DetectionFindingEvent(OCSFBaseEvent):
     activity_id: Literal[1] = 1
     finding_info: FindingInfo
     evidence_refs: list[UUID] = Field(default_factory=list, max_length=64)
-    enforced_action: Literal["none", "post", "override_eperm", "sigkill", "override_and_sigkill"] = "none"
+    enforced_action: Literal[
+        "none", "post", "override_eperm", "sigkill", "override_and_sigkill"
+    ] = "none"
     container: ContainerContext | None = None
     ai_operation: AIOperationProfile | None = None
 

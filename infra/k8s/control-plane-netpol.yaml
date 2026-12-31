@@ -1,4 +1,7 @@
-# Default-deny NetworkPolicies for SOC control & telemetry namespaces.
+# Least-privilege NetworkPolicies for SOC control & telemetry planes (Review Finding #3).
+# - NO unrestricted 0.0.0.0/0:443 egress from blue-mesh (routes ONLY via llm-egress-proxy:3128).
+# - NO blanket podSelector: {} on port 5432 (targets ONLY app=aegis-postgres, role=database).
+# - For FQDN-level eBPF enforcement on Cilium CNI clusters, see cilium-fqdn-egress-optional.yaml.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,7 +17,9 @@ metadata:
   name: allow-blue-mesh-least-privilege
   namespace: blue-mesh
 spec:
-  podSelector: {}
+  podSelector:
+    matchLabels:
+      app: blue-mesh
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -27,25 +32,52 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    # OPA decision gate + MLflow OTLP
+    # OPA decision gate pod ONLY
     - to:
         - namespaceSelector:
             matchLabels:
               aegis.loop/plane: judge
+          podSelector:
+            matchLabels:
+              app: opa
       ports:
         - {protocol: TCP, port: 8181}
+    # MLflow OTLP pod ONLY
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: judge
+          podSelector:
+            matchLabels:
+              app: mlflow
+      ports:
         - {protocol: TCP, port: 5000}
-    # Redpanda + Wazuh Indexer read/query
+    # Redpanda + Wazuh Indexer pods ONLY
     - to:
         - namespaceSelector:
             matchLabels:
               aegis.loop/plane: telemetry
+          podSelector:
+            matchLabels:
+              app: redpanda
       ports:
         - {protocol: TCP, port: 9092}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              aegis.loop/plane: telemetry
+          podSelector:
+            matchLabels:
+              app: wazuh-indexer
+      ports:
         - {protocol: TCP, port: 9200}
-    # LLM API HTTPS egress ONLY via dedicated port 443
-    - ports:
-        - {protocol: TCP, port: 443}
+    # Outbound LLM HTTPS MUST traverse allowlisting egress proxy (infra/proxy/egress-allowlist.conf)
+    - to:
+        - podSelector:
+            matchLabels:
+              app: llm-egress-proxy
+      ports:
+        - {protocol: TCP, port: 3128}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -62,13 +94,18 @@ metadata:
   name: allow-purple-judge-ingress-egress
   namespace: purple-judge
 spec:
-  podSelector: {}
+  podSelector:
+    matchLabels:
+      aegis.loop/plane: judge
   policyTypes: ["Ingress", "Egress"]
   ingress:
     - from:
         - namespaceSelector:
             matchLabels:
               aegis.loop/plane: blue
+          podSelector:
+            matchLabels:
+              app: blue-mesh
       ports:
         - {protocol: TCP, port: 8181}
         - {protocol: TCP, port: 5000}
@@ -87,15 +124,25 @@ spec:
         - namespaceSelector:
             matchLabels:
               aegis.loop/plane: red
+          podSelector:
+            matchLabels:
+              app: caldera
       ports:
         - {protocol: TCP, port: 8888}
     - to:
         - namespaceSelector:
             matchLabels:
               aegis.loop/plane: telemetry
+          podSelector:
+            matchLabels:
+              app: wazuh-indexer
       ports:
         - {protocol: TCP, port: 9200}
+    # Dedicated PostgreSQL ledger/control database pod ONLY (fixes blanket podSelector: {})
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app: aegis-postgres
+              role: database
       ports:
         - {protocol: TCP, port: 5432}

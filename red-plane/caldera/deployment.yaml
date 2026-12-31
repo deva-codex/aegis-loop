@@ -1,6 +1,6 @@
 # Headless Apache Caldera 5.3.0 + in-range mock exfil-sink.
-# NOTE: Replace image digest after pulling in VM (see build-ledger.yaml).
-# Mitre/mcp in-process plugin is intentionally NOT enabled (ADR-005).
+# Hardened for Trivy KSV-0014 (readOnlyRootFilesystem + explicit writable emptyDir mounts).
+# NOTE: Mitre/mcp in-process plugin is intentionally NOT enabled (ADR-005).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +22,7 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -39,6 +40,7 @@ spec:
                   key: red_api_key
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           resources:
@@ -48,6 +50,18 @@ spec:
             limits:
               cpu: 500m
               memory: 640Mi
+          volumeMounts:
+            - name: caldera-data
+              mountPath: /usr/src/app/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: caldera-data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
