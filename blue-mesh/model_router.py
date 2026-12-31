@@ -1,12 +1,4 @@
-"""Thin native ModelRouter adapter (ADR-004 — NO LiteLLM dependency).
-
-Features:
-  - Allowlisted provider base URLs (anti-ASI04)
-  - Prompt-caching hook on static system prompts
-  - Per-incident ($0.50) & monthly ($27.00 kill-switch) hard budget caps
-  - Token-bucket rate limiter (60 calls/h) + 60s alert coalescing priority queue
-  - 3-error / 5-minute circuit breaker degrading cleanly to deterministic fallback
-"""
+"""Direct model router adapter with allowlisted URLs, caps, and circuit breaker."""
 
 from __future__ import annotations
 
@@ -63,7 +55,7 @@ class QueuedIncident:
 
 
 class AlertPriorityQueue:
-    """Coalescing priority queue protecting the $30/mo budget from alert floods (ASI08)."""
+    """Coalescing priority queue for alert deduplication."""
 
     def __init__(self, dedupe_window_seconds: float = 60.0) -> None:
         self._window = dedupe_window_seconds
@@ -125,7 +117,7 @@ class ModelRouter:
         for tier_name, cfg in tiers.items():
             if cfg.base_url not in ALLOWED_BASE_URLS:
                 raise ValueError(
-                    f"Disallowed base_url '{cfg.base_url}' for tier '{tier_name}' (anti-ASI04)"
+                    f"Disallowed base_url '{cfg.base_url}' for tier '{tier_name}'"
                 )
         self._tiers = tiers
         self._provider_fn = provider_fn

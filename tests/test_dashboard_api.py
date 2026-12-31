@@ -55,18 +55,15 @@ def test_dashboard_full_approval_kill_switch_auth_and_ledger(tmp_path: Path) -> 
     auth = {"X-AEGIS-Operator-Token": "test-op-secret-123"}
 
     try:
-        # 1. HTML UI + strict security headers
         code, hdrs, html = _req(f"{base}/")
         assert code == 200 and "AEGIS-LOOP" in html
         assert "X-Frame-Options" in hdrs and hdrs["X-Frame-Options"] == "DENY"
         assert hdrs["X-Content-Type-Options"] == "nosniff"
         assert "Content-Security-Policy" in hdrs
 
-        # 2. Mutating route without valid token -> 401
         code, _, _ = _req(f"{base}/v1/cycles/run", method="POST", body={})
         assert code == 401
 
-        # 3. Trigger S1 cycle -> creates pending AL3 approval with Postfix rule
         code, _, raw = _req(
             f"{base}/v1/cycles/run", method="POST", body={"benign_count": 12}, headers=auth
         )
@@ -78,7 +75,6 @@ def test_dashboard_full_approval_kill_switch_auth_and_ledger(tmp_path: Path) -> 
         assert 'operator: "Postfix"' in created["draft_observe_yaml"]
         assert created["confusion_matrix"] == {"tp": 3, "fp": 0, "fn": 1, "tn": 12}
 
-        # 4. Kill switch active -> blocks approval with 409
         code, _, _ = _req(
             f"{base}/v1/kill-switch",
             method="POST",
@@ -94,7 +90,6 @@ def test_dashboard_full_approval_kill_switch_auth_and_ledger(tmp_path: Path) -> 
         )
         assert code == 409 and "KILL_SWITCH_ACTIVE" in raw
 
-        # 5. Clear kill switch -> approve succeeds & blocks replay in scorecard
         code, _, _ = _req(
             f"{base}/v1/kill-switch", method="POST", body={"active": False}, headers=auth
         )
@@ -111,7 +106,6 @@ def test_dashboard_full_approval_kill_switch_auth_and_ledger(tmp_path: Path) -> 
         assert done["replay_blocked"] is True
         assert done["confusion_matrix"] == {"tp": 4, "fp": 0, "fn": 0, "tn": 12}
 
-        # 6. Double-approval rejected -> 409
         code, _, _ = _req(
             f"{base}/v1/approvals/{aid}/decision",
             method="POST",
@@ -120,7 +114,6 @@ def test_dashboard_full_approval_kill_switch_auth_and_ledger(tmp_path: Path) -> 
         )
         assert code == 409
 
-        # 7. Ledger chain valid & Prometheus metrics exposed
         code, _, raw = _req(f"{base}/v1/ledger/verify")
         assert code == 200 and json.loads(raw)["ok"] is True
         code, _, prom = _req(f"{base}/metrics")

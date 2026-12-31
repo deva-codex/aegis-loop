@@ -1,4 +1,4 @@
-# Tetragon v1.8.0 — Phase 5: Exec from /tmp or /dev/shm (OBSERVE MODE FIRST)
+# Tetragon v1.8.0: observe exec from /tmp or /dev/shm before promoting to enforce.
 # Why lsmhooks/bprm_check_security instead of sys_execve kprobe?
 #   - TOCTOU resistance: the kernel has already resolved the linux_binprm/file object
 #     so symlink swaps or relative-path races between check and exec fail closed.

@@ -1,4 +1,4 @@
-"""Closed-loop orchestrator (Phase 8).
+"""Closed-loop orchestrator.
 
 missed attack step -> draft policy -> sandbox test -> PR scorecard -> AL3 approval -> replay block.
 """

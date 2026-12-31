@@ -1,12 +1,4 @@
-"""Resilient fail-closed OPA client & atomic server-side rate limiter.
-
-Fixes review findings:
-  1. Wraps every OPA HTTP call in try/except returning structured deny on ANY error.
-  2. Adds a 3-error / 30s circuit breaker so outages fail fast & closed.
-  3. Moves rate-limit counting into an atomic SQLite WAL store owned by trusted
-     middleware — calling agents can NEVER supply recent_count=0 to bypass limits.
-  4. Records Prometheus metrics (latency histogram, errors, decisions) and structured logs.
-"""
+"""Fail-closed OPA client with circuit breaker, metrics, and atomic rate limiter."""
 
 from __future__ import annotations
 

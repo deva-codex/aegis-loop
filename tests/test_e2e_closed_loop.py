@@ -1,4 +1,4 @@
-"""End-to-end integration tests verifying all 7 review findings + observability metrics."""
+"""End-to-end integration tests for OPA, injection guard, ledger, closed loop, and Vector."""
 
 from __future__ import annotations
 
@@ -368,7 +368,7 @@ def test_agentic_closed_loop_with_mock_router_opa_and_ledger(tmp_path: Path) -> 
         assert 'operator: "Postfix"' in allowed.drafted_policy_yaml
         assert allowed.confusion_matrix == {"tp": 4, "fp": 0, "fn": 0, "tn": 8}
         assert allowed.scorecard.cost_per_incident_usd == 0.05
-        # Verify Invariant 2: raw telemetry string NEVER reached LLM prompts
+        # Raw telemetry string must never reach LLM prompts.
         assert len(seen_payloads) == 4
         assert all("RAW_TELEMETRY_SECRET_SHOULD_NOT_LEAK" not in p for p in seen_payloads)
         ok_chain, msg = store.run_verification_job()
@@ -404,17 +404,15 @@ def test_opa_input_contract_frozen_prompts_and_running_event_loop() -> None:
     wf = _load("blue-mesh/workflow.py", "e2e_wf_async")
     from contracts.interfaces import ModelResponse
 
-    # 1. Extra/malformed fields rejected fail-closed by OpaDecisionInput before HTTP call
+    # Extra/malformed fields must fail closed before any HTTP call.
     client = opa_mod.SafeOpaClient("http://127.0.0.1:1/unreachable", timeout_seconds=0.1)
     bad = client.authorize({"caller": "hunter-node", "tool_name": "query_siem", "rogue": True})
     assert bad.decision == "deny" and "OPA_INVALID_INPUT" in bad.reasons
 
-    # 2. verify_pinned_prompts returns an immutable mapping (cannot be mutated in memory)
     prompts = wf.verify_pinned_prompts(REPO_ROOT / "blue-mesh/prompts/pinned_prompts.json")
     with pytest.raises(TypeError):
         prompts["triage"] = "tampered in memory"
 
-    # 3. _run_awaitable works safely from inside an already-running asyncio event loop
     class _AsyncRouter:
         async def invoke(self, _req):  # type: ignore[no-untyped-def]
             await asyncio.sleep(0)

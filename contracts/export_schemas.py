@@ -1,4 +1,4 @@
-"""Export deterministic JSON Schemas & SHA-256 manifest checksums (anti-ASI04)."""
+"""Export deterministic JSON Schemas and SHA-256 manifest checksums."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Bounded containment executors, health verification, rollback (ADR-012) & PR patch builder."""
+"""Bounded containment helpers, health-check rollback, and PR diff builder."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def apply_isolation_with_health_check(
     )
     netpol = build_quarantine_netpol(req)
 
-    # Invariant 5 + ADR-012: Health-degraded auto-rollback max 1x/incident -> MANUAL_REVIEW_REQUIRED
+    # Roll back automatically at most once per incident on health degradation.
     if post_error_rate_pct > 5.0:
         _ = RollbackActionInput(
             trace_id=req.trace_id,
@@ -119,7 +119,7 @@ def build_pr_patch_and_scorecard(
     regression_failures: int,
     blast_radius_level: str,
 ) -> dict[str, Any]:
-    """Build deterministic anti-ASI09 approval PR body (never relies on agent prose)."""
+    """Build a deterministic PR scorecard and unified diff for rule review."""
     diff = "".join(
         difflib.unified_diff(
             old_yaml.splitlines(keepends=True),

@@ -1,4 +1,4 @@
-# Least-privilege NetworkPolicies for SOC control & telemetry planes (Review Finding #3).
+# Least-privilege NetworkPolicies for control and telemetry planes.
 # - NO unrestricted 0.0.0.0/0:443 egress from blue-mesh (routes ONLY via llm-egress-proxy:3128).
 # - NO blanket podSelector: {} on port 5432 (targets ONLY app=aegis-postgres, role=database).
 # - For FQDN-level eBPF enforcement on Cilium CNI clusters, see cilium-fqdn-egress-optional.yaml.

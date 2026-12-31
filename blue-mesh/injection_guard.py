@@ -1,14 +1,8 @@
-"""Multi-layer prompt-injection defense & dead-letter queue (Invariant 2).
+"""Layered prompt-injection screen and dead-letter queue.
 
-Fixes Review Finding #2 & Image Recommendation ("Injection Defense"):
-  Layer 1: Bounded byte cap (16 KiB anti-DoS), NFKC Unicode normalization, zero-width
-           strip, Cyrillic/Greek confusable homoglyph folding, spaced-letter collapse
-           ("i g n o r e" -> "ignore"), URL-decode, and bounded Base64 payload decoding.
-  Layer 2: Non-backtracking phrase & context ruleset (reduces false positives: standalone
-           benign `rm -rf` inside normal shell telemetry does NOT trigger injection flag).
-  Layer 3: Lightweight scored token-weight classifier behind InjectionClassifierProtocol
-           (swap in a fine-tuned transformer guard model in cloud scale-out).
-  Layer 4: Dead-letter queue capturing every flagged event (hashed & scrubbed) + metrics.
+Applies a 16 KiB cap, Unicode/homoglyph/spaced-letter normalization, bounded URL/Base64
+decoding, phrase matching, and a swappable token-weight classifier. Flagged events go to
+a JSONL dead-letter queue.
 """
 
 from __future__ import annotations

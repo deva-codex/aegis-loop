@@ -1,6 +1,6 @@
 """Tamper-evident, hash-chained audit ledger contracts (Invariants 6 & 7).
 
-Invariant 7: Audit decisions, NOT hidden chain-of-thought reasoning.
+Audit decisions and rationales, not hidden chain-of-thought reasoning.
 """
 
 from __future__ import annotations

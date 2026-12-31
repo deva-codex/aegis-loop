@@ -1,12 +1,4 @@
-"""Cyclical Blue multi-agent workflow (LangGraph 1.3.6 + ModelRouter + multi-layer guard).
-
-Fixes Review Findings #2 and #6:
-  - Uses MultiLayerInjectionGuard (Unicode/homoglyph/spaced/Base64 normalization + linear
-    ruleset + token classifier + dead-letter queue) instead of a single regex.
-  - Verifies real SHA-256 digests of pinned prompts on boot (anti-ASI10).
-  - Wires ModelRouter, SafeOpaClient, and LedgerChainStore directly into LangGraph nodes
-    with graceful AL1 degradation on budget/circuit-breaker trips.
-"""
+"""Cyclical Blue workflow (LangGraph + ModelRouter + injection guard)."""
 
 from __future__ import annotations
 
@@ -85,7 +77,7 @@ def _run_awaitable(coro: Coroutine[Any, Any, Any]) -> Any:
 
 
 def verify_pinned_prompts(prompts_path: Path) -> Mapping[str, str]:
-    """Load prompts, enforce SHA-256 digests, and return an immutable mapping (anti-ASI10)."""
+    """Load prompts, verify SHA-256 digests, and return an immutable mapping."""
     data = json.loads(prompts_path.read_text(encoding="utf-8"))
     required = {"triage", "hunter", "detection_engineer", "remediation", "verification"}
     prompts: dict[str, str] = data.get("prompts", {})
@@ -108,7 +100,7 @@ def triage_raw_event_toolless(
     incident_id: UUID | None = None,
     guard: Any | None = None,
 ) -> SanitizedTriageDTO:
-    """Invariant 2 boundary: tool-less classifier emitting ONLY typed enums, IDs & hashes."""
+    """Tool-less triage: emits only typed enums, IDs, and hashes."""
     raw_json = event.model_dump_json()
     trace_id = event.trace_id or uuid4()
     active_guard = guard or DEFAULT_GUARD
@@ -192,11 +184,10 @@ def draft_observe_policy_for_secret_path(
     *,
     configmap_safe: bool = True,
 ) -> str:
-    """Generate a minimal, namespaced observe-mode Tetragon TracingPolicyNamespaced YAML.
+    """Generate a namespaced observe-mode Tetragon TracingPolicyNamespaced YAML.
 
-    When configmap_safe=True (default), uses operator="Postfix" on "/<basename>" to defeat
-    the RTF-02 Kubernetes ConfigMap/Secret atomic "..timestamp/" symlink bypass verified live
-    on Tetragon v1.8.0 + Linux 7.0.0-56-generic.
+    Uses operator="Postfix" on "/<basename>" because Kubernetes ConfigMap/Secret mounts
+    resolve through atomic "..timestamp/" symlinks.
     """
     if not secret_path.startswith("/") or ".." in secret_path:
         raise ValueError("Invalid target file path")
@@ -368,11 +359,10 @@ def run_blue_cycle_agentic(
     prompts_path: Path | None = None,
     ledger: Any | None = None,
 ) -> BlueCycleOutcome:
-    """Execute the AI-assisted Triage -> Hunter(LLM) -> Detection(LLM) -> OPA -> Verify loop.
+    """AI-assisted triage -> hunter -> detection -> OPA -> verify loop.
 
-    Invariant 2: Raw telemetry is inspected inside Triage only; Hunter and Detection Engineer
-    receive strictly the typed SanitizedTriageDTO JSON — never raw_event_json.
-    Invariant 1: OPA authorizes policy promotion strictly outside the model.
+    Hunter and detection nodes receive only SanitizedTriageDTO JSON, never raw events.
+    Policy promotion always goes through OPA outside the model.
     """
     eff_prompts_path = prompts_path or (REPO_ROOT / "blue-mesh/prompts/pinned_prompts.json")
     prompts = verify_pinned_prompts(eff_prompts_path)
@@ -661,7 +651,7 @@ def build_langgraph_workflow(
         }
 
     def node_hunt(state: BlueGraphState) -> dict[str, Any]:
-        # Strictly receives typed DTO JSON — NEVER raw_event_json (Invariant 2).
+        # Receive typed DTO JSON only, never raw_event_json.
         dto_json = json.dumps(state["triage_dto"], sort_keys=True)
         summary = "typed-correlation-complete"
         if router is not None:

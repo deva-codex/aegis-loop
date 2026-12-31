@@ -1,8 +1,4 @@
-"""Strict Caldera ability schema validator & static-safety linter.
-
-Prevents poisoned or malicious ability YAMLs from entering the reviewed allowlist or
-draft queue (fixes Review Finding #4).
-"""
+"""Caldera ability schema validator and static-safety linter."""
 
 from __future__ import annotations
 

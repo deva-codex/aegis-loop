@@ -1,4 +1,4 @@
-# Tetragon v1.8.0 — Phase 5: Exec from /tmp or /dev/shm (ENFORCE: Override + Sigkill)
+# Tetragon v1.8.0: block exec from /tmp or /dev/shm (Override -EPERM + Sigkill).
 # Promoted ONLY after: validate -> attack+benign replay -> observe -> canary -> AL3 human token.
 # Combining Override (argError: -1 -> -EPERM synchronously) with Sigkill guarantees the
 # execve fails BEFORE running instructions and terminates the offending process.

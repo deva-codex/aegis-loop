@@ -1,6 +1,6 @@
 """Exact MCP tool input/output schemas and scoped permission registry.
 
-Every tool matches the Phase 2 Autonomy Policy Matrix verbatim.
+Every tool aligns with the autonomy policy matrix.
 All models use `extra="forbid", frozen=True` so unexpected or tampered fields
 fail closed before reaching OPA or any backend API.
 """
@@ -45,7 +45,7 @@ class StrictToolModel(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# 1. siem-mcp (AL1 read-only)
+# siem-mcp (AL1 read-only)
 # ---------------------------------------------------------------------------
 
 
@@ -99,7 +99,7 @@ class InspectProcessLineageOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 2. stix-mcp (AL1 read-only)
+# stix-mcp (AL1 read-only)
 # ---------------------------------------------------------------------------
 
 
@@ -124,7 +124,7 @@ class SearchCtiOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 3. detection-tools (AL2 propose only)
+# detection-tools (AL2 propose only)
 # ---------------------------------------------------------------------------
 
 
@@ -178,7 +178,7 @@ class OpenRulePrOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 4. tetragon-mcp (AL2 draft, AL3/AL4 observe, AL3-human enforce)
+# tetragon-mcp (draft / observe / human-approved enforce)
 # ---------------------------------------------------------------------------
 
 
@@ -270,7 +270,7 @@ class PolicyApplyOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 5. sandbox-mcp (AL3 isolated testing)
+# sandbox-mcp (isolated validation)
 # ---------------------------------------------------------------------------
 
 
@@ -295,7 +295,7 @@ class ValidateInSandboxOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 6. k8s-mcp (bounded containment & rollback)
+# k8s-mcp (bounded containment & rollback)
 # ---------------------------------------------------------------------------
 
 
@@ -352,7 +352,7 @@ class RollbackActionOutput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# 7. caldera-mcp (allowlisted abilities only, NO free-form commands)
+# caldera-mcp (allowlisted abilities only)
 # ---------------------------------------------------------------------------
 
 
@@ -417,7 +417,7 @@ class DraftAbilityInput(StrictToolModel):
 
 
 # ---------------------------------------------------------------------------
-# Scoped Permission Registry (Single Source of Truth matching Phase 2 Matrix)
+# Scoped tool permission registry (synced with aegis_gate.rego via check_policy_drift.py)
 # ---------------------------------------------------------------------------
 
 

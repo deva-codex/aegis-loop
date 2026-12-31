@@ -1,17 +1,6 @@
-"""Append-only hash-chained audit ledger writer, verifier & Ed25519 checkpoint signer.
+"""Append-only hash-chained audit ledger writer, verifier, and Ed25519 checkpoint signer.
 
-Verification Algorithm (published in docs/ledger-verification-spec.md):
-  1. Start at sequence_no = 0 with expected_prev = "0" * 64 (GENESIS_HASH).
-  2. For each ordered entry e_i:
-     - Verify e_i.sequence_no == i.
-     - Verify e_i.prev_hash == expected_prev.
-     - Recompute H = SHA256(canonical_json(e_i without entry_hash))
-       where canonical_json uses UTF-8, sort_keys=True, separators=(',', ':'), ensure_ascii=True.
-     - Verify e_i.entry_hash == H.
-     - Set expected_prev = H.
-  3. If a LedgerCheckpoint is supplied:
-     - Verify checkpoint.tip_hash == entry[checkpoint.up_to_seq].entry_hash.
-     - Verify Ed25519 signature over "{up_to_seq}:{tip_hash}:{created_at.isoformat()}".
+See docs/ledger-verification-spec.md for the canonical hashing and checkpoint format.
 """
 
 from __future__ import annotations
@@ -37,7 +26,7 @@ from contracts.audit import (
 )
 
 LEDGER_SCHEMA_SQL = """
--- Separate PostgreSQL 17.12 DB & role isolated from Blue/Red agents (Invariant 6).
+-- Separate PostgreSQL 17.12 DB & role isolated from Blue/Red agents.
 CREATE TABLE IF NOT EXISTS audit_ledger (
     sequence_no          BIGINT PRIMARY KEY,
     trace_id             UUID NOT NULL,

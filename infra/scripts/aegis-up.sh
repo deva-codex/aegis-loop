@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# AEGIS-LOOP One-Command Slim Installer (Ubuntu 24.04 / 26.04 LTS VM, kernel >= 5.15 + BTF).
-# Usage:
-#   bash infra/scripts/aegis-up.sh                 # pulls signed GHCR v0.1.0 images
-#   bash infra/scripts/aegis-up.sh --local-build   # builds images locally (offline/dev)
-#   bash infra/scripts/aegis-up.sh --skip-k3s      # reuse existing k3s cluster
+# Installs the slim AEGIS-LOOP stack on an Ubuntu 24.04/26.04 VM.
+#   bash infra/scripts/aegis-up.sh                 # pulls GHCR v0.1.0 images
+#   bash infra/scripts/aegis-up.sh --local-build   # builds images locally
+#   bash infra/scripts/aegis-up.sh --skip-k3s      # reuse an existing cluster
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -32,14 +31,14 @@ done
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$HOME/.local/bin"
 
-echo "=== [1/7] Verify Linux kernel eBPF / BTF / BPF-LSM readiness ==="
+echo "Checking kernel eBPF/BTF support..."
 bash "${REPO_ROOT}/infra/scripts/verify-kernel-ebpf.sh"
 AVAIL_MB="$(free -m | awk '/Mem:/ {print $7}')"
 if [[ "${AVAIL_MB}" -lt 3072 ]]; then
   echo "WARN: Only ${AVAIL_MB} MiB RAM available. Slim profile recommends >= 4096 MiB free."
 fi
 
-echo "=== [2/7] Install user-space CLIs (helm, opa ${OPA_VERSION}, vector ${VECTOR_VERSION}) ==="
+echo "Installing helm, opa (${OPA_VERSION}), and vector (${VECTOR_VERSION})..."
 if ! command -v helm >/dev/null 2>&1; then
   TMPD="$(mktemp -d)"
   HELM_TAG="$(curl -fsSL https://api.github.com/repos/helm/helm/releases/latest | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')"
@@ -63,7 +62,7 @@ if ! command -v vector >/dev/null 2>&1; then
   rm -rf "${TMPD}"
 fi
 
-echo "=== [3/7] Install/configure k3s ${K3S_VERSION} (Flannel + kube-router NetPol ON) ==="
+echo "Configuring k3s ${K3S_VERSION}..."
 if [[ "${SKIP_K3S}" -eq 0 ]]; then
   sudo mkdir -p -m 700 /var/lib/rancher/k3s/server/logs
   sudo mkdir -p -m 755 /etc/rancher/k3s
@@ -93,8 +92,8 @@ fi
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 kubectl wait --for=condition=Ready nodes --all --timeout=120s
 
-echo "=== [4/7] Prepare images (--local-build=${LOCAL_BUILD}) ==="
 if [[ "${LOCAL_BUILD}" -eq 1 ]]; then
+  echo "Building local images..."
   sudo docker build -t aegis-loop/target-api:0.1.0 "${REPO_ROOT}/cyber-range/apps"
   sudo docker build -t aegis-loop/benign-loadgen:0.1.0 "${REPO_ROOT}/cyber-range/loadgen"
   sudo docker build -f "${REPO_ROOT}/infra/docker/Dockerfile.dashboard" -t ghcr.io/deva-codex/aegis-loop/aegis-dashboard:v0.1.0 "${REPO_ROOT}"
@@ -103,14 +102,14 @@ if [[ "${LOCAL_BUILD}" -eq 1 ]]; then
   done
 fi
 
-echo "=== [5/7] Apply namespaces, NetworkPolicies, cyber range & AL3 Approval Dashboard ==="
+echo "Applying namespaces, network policies, range, and dashboard..."
 kubectl apply -f "${REPO_ROOT}/infra/k3s/namespaces.yaml"
 kubectl apply -f "${REPO_ROOT}/cyber-range/k8s/network-isolation.yaml"
 kubectl apply -f "${REPO_ROOT}/cyber-range/k8s/range-workloads.yaml"
 kubectl apply -f "${REPO_ROOT}/cyber-range/loadgen/deployment.yaml"
 kubectl apply -f "${REPO_ROOT}/infra/k8s/aegis-slim-bundle.yaml"
 
-echo "=== [6/7] Install Tetragon ${TETRAGON_CHART} & Falco ${FALCO_CHART} (modern_ebpf) ==="
+echo "Installing Tetragon (${TETRAGON_CHART}) and Falco (${FALCO_CHART})..."
 TMPD="$(mktemp -d)"
 curl -fsSL "https://helm.cilium.io/tetragon-${TETRAGON_CHART}.tgz" -o "${TMPD}/tetragon.tgz"
 curl -fsSL "https://github.com/falcosecurity/charts/releases/download/falco-${FALCO_CHART}/falco-${FALCO_CHART}.tgz" -o "${TMPD}/falco.tgz"
@@ -118,7 +117,7 @@ helm upgrade --install tetragon "${TMPD}/tetragon.tgz" -n kube-system -f "${REPO
 helm upgrade --install falco "${TMPD}/falco.tgz" -n telemetry -f "${REPO_ROOT}/infra/helm/falco-values.yaml" --wait --timeout 300s
 rm -rf "${TMPD}"
 
-echo "=== [7/7] Apply OBSERVE-mode baseline policies (never blind enforce!) ==="
+echo "Applying observe-mode baseline policies..."
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/01-tmp-exec-observe.yaml"
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/02-credential-reads-observe.yaml"
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/03-container-escape-observe.yaml"
@@ -127,13 +126,10 @@ kubectl rollout status deployment/aegis-dashboard -n purple-judge --timeout=120s
 
 cat <<EOF
 
-====================================================================
-AEGIS-LOOP Slim Stack is READY!
-  Approval Dashboard URL : http://127.0.0.1:${DASH_PORT}
-  Open UI via port-fwd   : kubectl port-forward -n purple-judge svc/aegis-dashboard ${DASH_PORT}:8090
-  Run isolation proof    : bash cyber-range/tests/test_isolation.sh
-  Emergency stop (Tier3) : bash infra/scripts/emergency-stop.sh
-  NOTE (RTF-01)          : On k3s kube-router, add Cilium eBPF CNI or host nftables
-                           egress drop on 10.42.0.0/16 to close T0 pod-start race.
-====================================================================
+Ready.
+  Dashboard   : http://127.0.0.1:${DASH_PORT}
+  Port-forward: kubectl port-forward -n purple-judge svc/aegis-dashboard ${DASH_PORT}:8090
+  Isolation   : bash cyber-range/tests/test_isolation.sh
+  Stop        : bash infra/scripts/emergency-stop.sh
+  Note        : kube-router updates NetworkPolicy asynchronously on pod start; use Cilium or host nftables to close the t=0 window.
 EOF

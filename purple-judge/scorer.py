@@ -1,4 +1,4 @@
-"""Deterministic Purple Judge scorer (Phase 8).
+"""Deterministic run scorer.
 
 Ground truth comes from Caldera operation logs + labeled scenario manifests.
 Exact timing definitions:

@@ -1,4 +1,4 @@
-# Invariant 4: Red cannot leave the range.
+# Range isolation: default-deny ingress and egress for range-dev, range-prod, and red-plane.
 # Default-deny ALL ingress & egress in range-dev, range-prod, and red-plane.
 # Only DNS + explicit east-west lab flows are permitted.
 # Requires k3s default kube-router NetworkPolicy controller (do NOT pass --disable-network-policy).

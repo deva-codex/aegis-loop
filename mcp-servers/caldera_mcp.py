@@ -1,11 +1,6 @@
-"""External OPA-gated FastMCP server wrapping Apache Caldera 5.3.0 REST API v2.
+"""External OPA-gated FastMCP wrapper for Caldera REST API v2.
 
-Hardened against Review Findings #1 and #4:
-  - Uses SafeOpaClient (fail-closed structured deny + circuit breaker + metrics).
-  - Server-side AtomicRateLimiter owns rate counters (caller CANNOT supply recent_count=0).
-  - Allowlist verified by SHA-256 pinned manifest (read-only allowlist.sha256.json),
-    NOT by trusting filesystem `enabled: true` flags.
-  - Drafts pass strict Caldera schema + static-safety linter before writing inactive YAML.
+Validates abilities against allowlist.sha256.json and lints drafts before saving.
 """
 
 from __future__ import annotations

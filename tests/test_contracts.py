@@ -1,4 +1,4 @@
-"""Positive and negative contract tests for Phase 3 (Invariants 1, 2, 4, 5, 6, 7)."""
+"""Contract validation tests (positive and negative cases)."""
 
 from __future__ import annotations
 
@@ -199,7 +199,7 @@ def test_ocsf_rejects_mismatched_type_uid_and_extra_fields() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Invariant 2: SanitizedTriageDTO rejects hostile prompt strings
+# SanitizedTriageDTO rejects hostile prompt strings
 # ---------------------------------------------------------------------------
 
 
@@ -228,7 +228,7 @@ def test_sanitized_triage_dto_forbids_raw_cmdline() -> None:
 
 
 # ---------------------------------------------------------------------------
-# IncidentGraph + ADR-012 auto-rollback-once tests
+# IncidentGraph automatic rollback limit tests
 # ---------------------------------------------------------------------------
 
 

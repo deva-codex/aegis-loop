@@ -11,7 +11,7 @@ permissions:
   security-events: write
   id-token: write
 
-# All third-party actions pinned to immutable 40-char commit SHAs (anti-ASI04).
+# Third-party actions are pinned to commit SHAs.
 jobs:
   contracts-and-agentic-redteam:
     runs-on: ubuntu-24.04

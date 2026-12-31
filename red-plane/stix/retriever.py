@@ -1,4 +1,4 @@
-"""Read-only, SHA-256-pinned STIX 2.1 retrieval pipeline using SQLite FTS5 (anti-ASI06).
+"""Read-only, SHA-256-pinned STIX 2.1 retrieval pipeline using SQLite FTS5.
 
 Agents can ONLY query this index read-only; runtime ingestion requires a human-pinned
 SHA-256 bundle digest matching the Git-reviewed bundle file.

@@ -149,48 +149,44 @@ allow if {
 
 spec := tool_specs[input.tool_name]
 
-# 1. Unknown tool -> fail closed
+# Unknown tool fails closed
 deny contains "UNKNOWN_TOOL" if {
 	not tool_specs[input.tool_name]
 }
 
-# 2. Invariant 2: Triage node holds zero tool authority
+# Triage reads raw telemetry and must never call tools
 deny contains "TRIAGE_NODE_FORBIDDEN" if {
 	input.caller == "triage-node"
 }
 
-# 3. Tier 2 Kill Switch blocks every mutating tool immediately
 deny contains "KILL_SWITCH_ACTIVE" if {
 	kill_switch_active
 	spec.effect in mutating_effects
 }
 
-# 4. Tier 1 soft pause blocks AL4 mutations while leaving AL1 reads active
+# Soft pause blocks AL4 mutations while keeping reads and human-approved calls open
 deny contains "AGENTS_PAUSED" if {
 	pause_agents
 	spec.effect in mutating_effects
 	object.get(input, "human_approval_token_valid", false) != true
 }
 
-# 5. Caller allowlist
 deny contains "CALLER_NOT_AUTHORIZED" if {
 	spec
 	not input.caller in spec.allowed_callers
 }
 
-# 6. Protected namespace denylist for mutating actions
 deny contains "PROTECTED_NAMESPACE" if {
 	spec.effect in mutating_effects
 	input.namespace in protected_namespaces
 }
 
-# 7. Target namespace allowlist for mutating actions
 deny contains "INVALID_TARGET_NAMESPACE" if {
 	spec.effect in mutating_effects
 	not input.namespace in {"range-dev", "range-prod"}
 }
 
-# 8. Rate limiting (ASI08) — fail closed if counter omitted
+# Fail closed when rate counter is omitted
 deny contains "RATE_COUNTER_REQUIRED" if {
 	spec
 	not is_number(object.get(input, "recent_count", null))
@@ -202,7 +198,7 @@ deny contains "RATE_LIMIT_EXCEEDED" if {
 	input.recent_count >= spec.max_rate
 }
 
-# 9. TTL bound (Invariant 5) — fail closed if TTL omitted
+# Fail closed when TTL is omitted on bounded actions
 deny contains "TTL_REQUIRED" if {
 	spec.max_ttl > 0
 	not is_number(object.get(input, "ttl_seconds", null))
@@ -220,13 +216,11 @@ deny contains "TTL_TOO_SHORT" if {
 	input.ttl_seconds < 60
 }
 
-# 10. Actions that always require a validated human approval token
 deny contains "HUMAN_APPROVAL_REQUIRED" if {
 	spec.requires_human_always == true
 	object.get(input, "human_approval_token_valid", false) != true
 }
 
-# 11. Promote enforce requires passing sandbox run AND non-empty pod selector (ASI09)
 deny contains "SANDBOX_PASS_REQUIRED" if {
 	input.tool_name == "promote_policy_enforce"
 	object.get(input, "passing_sandbox_run", false) != true
@@ -237,7 +231,6 @@ deny contains "EMPTY_POD_SELECTOR" if {
 	count(object.get(input, "pod_selector", {})) == 0
 }
 
-# 12. AL4 opt-in gating for observe & isolate_pod
 deny contains "HUMAN_APPROVAL_REQUIRED_PROD" if {
 	input.tool_name in {"apply_policy_observe", "isolate_pod"}
 	input.namespace == "range-prod"
@@ -251,7 +244,7 @@ deny contains "AL4_DISABLED_IN_RANGE_DEV" if {
 	object.get(input, "human_approval_token_valid", false) != true
 }
 
-# 13. Caldera strictly blocked in range-prod except human-approved Judge replay
+# Caldera runs in range-prod only during human-approved judge replays
 deny contains "CALDERA_PROD_DENIED" if {
 	input.tool_name == "trigger_caldera_operation"
 	input.namespace == "range-prod"
@@ -264,19 +257,17 @@ deny contains "CALDERA_PROD_HUMAN_TOKEN_REQUIRED" if {
 	object.get(input, "human_approval_token_valid", false) != true
 }
 
-# 14. Observe mode must not carry enforcement actions
 deny contains "OBSERVE_MODE_ONLY_POST" if {
 	input.tool_name == "apply_policy_observe"
 	object.get(input, "action_mode", "") != "Post"
 }
 
-# 15. Drafted Caldera abilities must stay inactive (enabled == false)
 deny contains "DRAFT_ABILITY_MUST_BE_INACTIVE" if {
 	input.tool_name == "draft_ability"
 	object.get(input, "enabled", true) != false
 }
 
-# 16. ADR-012: Auto-rollback limited to 1x per incident (fail closed if counter omitted)
+# Limit automatic health rollbacks to once per incident
 deny contains "AUTO_ROLLBACK_LIMIT_EXCEEDED" if {
 	input.tool_name == "rollback_action"
 	input.reason == "health_degraded"

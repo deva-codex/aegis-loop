@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Automated Invariant 4 proof: Red and Range namespaces MUST fail egress to the internet
+# Verifies red-plane and range namespaces cannot egress to the internet
 # and to Blue/Judge control planes, while keeping allowed east-west range traffic working.
 # Uses `--attach` (NOT `-i`) so callers piping stdin are never hijacked, and probes BOTH
 # steady-state running pods and fresh ephemeral pods (reporting RTF-01 if k3s kube-router
@@ -98,4 +98,4 @@ if [ "${RACE_WARNINGS}" -ne 0 ]; then
   echo "ISOLATION STEADY-STATE PASSED WITH ${RACE_WARNINGS} RTF-01 COLD-START RACE WARNING(S) (use Cilium eBPF CNI or host nftables to close T0 window)"
   exit 0
 fi
-echo "ALL ISOLATION TESTS PASSED (Invariant 4 verified)"
+echo "ALL ISOLATION TESTS PASSED"

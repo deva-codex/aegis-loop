@@ -1,6 +1,5 @@
 # Vector v0.57.0 pipeline: Tetragon + Falco + K8s Audit -> OCSF v1.10.0 -> Redpanda
-# Zero silent drops (Review Finding #7): malformed/unrecognized logs route to ocsf.dlq
-# with Prometheus internal_metrics exported on :9598.
+# Routes malformed/unrecognized logs to ocsf.dlq and exports metrics on :9598.
 # Test:     vector test infra/telemetry/vector-ocsf.yaml
 # Validate: vector validate --config-yaml infra/telemetry/vector-ocsf.yaml
 

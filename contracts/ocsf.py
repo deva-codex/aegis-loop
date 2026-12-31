@@ -1,6 +1,6 @@
 """OCSF v1.10.0 typed models for AEGIS-LOOP normalized telemetry.
 
-WARNING (Invariant 2): These models carry raw, untrusted telemetry (cmdlines,
+These models hold raw, untrusted telemetry (cmdlines,
 file paths, usernames, HTTP fields). They MUST only be parsed by the Vector
 pipeline and the tool-less Triage node — NEVER passed directly into prompts of
 agents that hold mutating tools.

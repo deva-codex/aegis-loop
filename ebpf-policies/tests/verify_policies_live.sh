@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Reusable live semantic verification for Tetragon TracingPolicyNamespaced manifests.
-# Tests actual kernel enforcement inside range-dev/worker (NOT just YAML syntax!):
-#   1. Baseline observe policy misses /srv/fixture/custom_api_key.txt (RC=0)
-#   2. Fixed Postfix enforce policy kills read in-kernel (exit 137) while app.conf works
-#   3. /tmp exec enforce policy kills /tmp/aegis_exec_probe (child RC=-9), zero output
-#   4. Worker /healthz stays 200 OK with zero pod restarts
+# Live check of Tetragon policies inside range-dev/worker.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -15,14 +10,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [1/4] Baseline S1 observe policy (expect custom_api_key.txt MISSED) ==="
+echo "Checking baseline S1 observe policy..."
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/02-credential-reads-observe.yaml"
 sleep 3
 BASE_OUT="$(kubectl exec -n "${NS}" deploy/worker -- python3 -c 'print(open("/srv/fixture/custom_api_key.txt").read().strip())')"
 echo "${BASE_OUT}" | grep -q "SYNTHETIC_DEMO_KEY" || { echo "FAIL: baseline did not expose fixture"; exit 1; }
 echo "PASS: baseline missed custom_api_key.txt as expected"
 
-echo "=== [2/4] Apply S1 Postfix enforce policy (expect kernel SIGKILL exit 137) ==="
+echo "Checking S1 Postfix enforce policy..."
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/04-s1-gap-fix-reference.yaml"
 sleep 4
 set +e
@@ -39,7 +34,7 @@ BENIGN_OUT="$(kubectl exec -n "${NS}" deploy/worker -- python3 -c 'print(open("/
 echo "${BENIGN_OUT}" | grep -q "env=range-dev" || { echo "FAIL: benign app.conf broke!"; exit 1; }
 echo "PASS: benign /srv/fixture/app.conf still readable"
 
-echo "=== [3/4] Apply /tmp exec enforce policy (expect child RC=-9, zero output) ==="
+echo "Checking /tmp exec enforce policy..."
 kubectl apply -f "${REPO_ROOT}/ebpf-policies/tetragon/01-tmp-exec-enforce.yaml"
 sleep 4
 TMP_OUT="$(kubectl exec -n "${NS}" deploy/worker -- python3 -c '
@@ -56,7 +51,7 @@ if echo "${TMP_OUT}" | grep -q "PWNED_FROM_TMP"; then
 fi
 echo "PASS: /tmp execution killed in kernel (${TMP_OUT})"
 
-echo "=== [4/4] Verify worker health ==="
+echo "Checking worker health..."
 HEALTH="$(kubectl exec -n "${NS}" deploy/gateway -- python3 -c 'import urllib.request; print(urllib.request.urlopen("http://worker.range-dev.svc.cluster.local:8080/healthz", timeout=3).read().decode())')"
 echo "${HEALTH}" | grep -q '"status": "ok"' || { echo "FAIL: worker unhealthy (${HEALTH})"; exit 1; }
 echo "ALL SEMANTIC TETRAGON POLICY TESTS PASSED"

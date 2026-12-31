@@ -1,4 +1,4 @@
-"""Incident state graph, budget controls, and Invariant 2 typed boundary DTOs."""
+"""Incident state graph, budget state, and typed triage boundary DTOs."""
 
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class IncidentPhase(StrEnum):
 
 
 class SanitizedTriageDTO(StrictDTO):
-    """Typed boundary emitted by the tool-less Triage node (Invariant 2).
+    """Typed boundary emitted by the tool-less triage node.
 
     Contains NO raw telemetry strings (no cmdlines, User-Agents, log lines,
     or STIX prose). Only enums, hashes, UUIDs, numbers, and strictly
@@ -181,7 +181,7 @@ class IncidentGraph(StrictDTO):
         )
 
     def record_auto_rollback(self, action_id: UUID) -> IncidentGraph:
-        """Enforce ADR-012: auto-rollback max 1x/incident -> MANUAL_REVIEW_REQUIRED."""
+        """Allow at most one automatic rollback per incident before manual review."""
         if self.auto_rollback_count >= MAX_AUTO_ROLLBACKS_PER_INCIDENT:
             raise ValueError(
                 "Auto-rollback limit reached (max 1 per incident); manual review required"

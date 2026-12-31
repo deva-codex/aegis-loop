@@ -1,14 +1,7 @@
-"""Live Governance & AL3 Approval Dashboard API (zero extra deps — stdlib HTTP + core engine).
+"""Governance and AL3 approval dashboard API (stdlib HTTP server).
 
 Run locally:
     python3 purple-judge/api.py --host 127.0.0.1 --port 8090
-
-Security controls:
-  - Binds to 127.0.0.1 by default (pass --host 0.0.0.0 only inside isolated containers).
-  - Constant-time X-AEGIS-Operator-Token check on mutating routes when AEGIS_OPERATOR_TOKEN is set.
-  - Tier 2 kill switch blocks every approval with HTTP 409 immediately.
-  - Strict 64 KiB JSON body limit, CSP/nosniff/DENY headers, zero chain_of_thought exposure.
-  - Every action is recorded in the atomic SHA-256 hash-chained LedgerChainStore.
 """
 
 from __future__ import annotations
