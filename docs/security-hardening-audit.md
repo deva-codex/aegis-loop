@@ -16,4 +16,4 @@ Every item from the external principal security review (Findings 1–7) and impr
 ## Remaining Items Requiring a Real Linux VM
 - Hash-pinned dependency lockfile generated inside Linux (`uv lock` / `pip-compile --generate-hashes`) — never fabricated offline.
 - Disposable-VM end-to-end replay (`k3s` + `Tetragon` + `Falco` + `Caldera` + `Wazuh 5.0.0`) publishing measured `MTTD_stream`, `MTTD_indexer`, `MTTR`, 24 h benign soak, and git SHA.
-- Pinning GitHub Actions in `.github/workflows/ci-security.yml` to immutable 40-char commit SHAs.
+- *(Closed!)* All GitHub Actions in `.github/workflows/ci-security.yml` are now pinned to immutable 40-char commit SHAs verified via GitHub API.

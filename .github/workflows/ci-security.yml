@@ -10,13 +10,13 @@ permissions:
   security-events: write
   id-token: write
 
-# NOTE: Pin every third-party action below to its immutable 40-char commit SHA before public release.
+# All third-party actions pinned to immutable 40-char commit SHAs (anti-ASI04).
 jobs:
   contracts-and-agentic-redteam:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install dev dependencies
@@ -38,7 +38,7 @@ jobs:
           python -m pip install cyclonedx-bom
           cyclonedx-py environment -o sbom-python.cdx.json
       - name: Upload Python SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-python-cyclonedx
           path: sbom-python.cdx.json
@@ -50,9 +50,9 @@ jobs:
   sast-and-iac-scan:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Trivy IaC / misconfiguration scan
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: config
           scan-ref: .
@@ -69,24 +69,25 @@ jobs:
     needs: [contracts-and-agentic-redteam, sast-and-iac-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build target-api image
         run: docker build -t ghcr.io/${{ github.repository }}/target-api:${{ github.sha }} cyber-range/apps
       - name: Trivy container vulnerability scan
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
           severity: HIGH,CRITICAL
           exit-code: "1"
       - name: Generate container CycloneDX SBOM
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
           format: cyclonedx-json
           output-file: sbom-target-api.cdx.json
-      - name: Install Cosign (v4 installer for Cosign v3+)
-        uses: sigstore/cosign-installer@v4
-      - name: Verify keyless signing command readiness
+      - name: Install Cosign (v4.1.4)
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify Cosign readiness
         run: |
-          echo "Signing activates once GHCR push is enabled:"
-          echo "cosign sign --yes ghcr.io/${{ github.repository }}/target-api@${IMAGE_DIGEST}"
+          cosign version
+          echo "Keyless signing activates once GHCR push is enabled:"
+          echo "cosign sign --yes ghcr.io/${{ github.repository }}/target-api@<DIGEST>"
