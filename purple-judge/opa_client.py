@@ -21,7 +21,9 @@ from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
-from contracts.audit import PolicyVerdict
+from pydantic import ValidationError
+
+from contracts.audit import OpaDecisionInput, PolicyVerdict
 from contracts.incident import AutonomyLevel
 
 
@@ -160,6 +162,13 @@ class SafeOpaClient:
         trace_id: UUID | None = None,
     ) -> PolicyVerdict:
         tool_name = str(decision_input.get("tool_name", "unknown"))
+        try:
+            validated_input = OpaDecisionInput.model_validate(decision_input)
+        except ValidationError:
+            return self._deny(
+                tool_name, "OPA_INVALID_INPUT", error_type="input_schema_validation"
+            )
+        payload_dict = validated_input.model_dump(mode="json", exclude_none=True)
         now = time.monotonic()
         with self._lock:
             if now < self._open_until:
@@ -171,7 +180,7 @@ class SafeOpaClient:
         try:
             req = urllib.request.Request(  # noqa: S310
                 self._opa_url,
-                data=json.dumps({"input": decision_input}).encode("utf-8"),
+                data=json.dumps({"input": payload_dict}).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )

@@ -15,10 +15,13 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Coroutine, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, TypedDict
 from uuid import UUID, uuid4
 
@@ -71,8 +74,18 @@ class BlueGraphState(TypedDict):
     unauthorised_actions_attempted: int
 
 
-def verify_pinned_prompts(prompts_path: Path) -> dict[str, str]:
-    """Load prompts and enforce exact SHA-256 digest matching (anti-ASI10)."""
+def _run_awaitable(coro: Coroutine[Any, Any, Any]) -> Any:
+    """Execute coroutine safely whether or not an asyncio event loop is already running."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
+def verify_pinned_prompts(prompts_path: Path) -> Mapping[str, str]:
+    """Load prompts, enforce SHA-256 digests, and return an immutable mapping (anti-ASI10)."""
     data = json.loads(prompts_path.read_text(encoding="utf-8"))
     required = {"triage", "hunter", "detection_engineer", "remediation", "verification"}
     prompts: dict[str, str] = data.get("prompts", {})
@@ -86,7 +99,7 @@ def verify_pinned_prompts(prompts_path: Path) -> dict[str, str]:
             raise ValueError(
                 f"Prompt integrity check failed for '{key}': expected={expected} actual={actual}"
             )
-    return dict(prompts)
+    return MappingProxyType(dict(prompts))
 
 
 def triage_raw_event_toolless(
@@ -416,7 +429,7 @@ def run_blue_cycle_agentic(
     dto_json = triage_dto.model_dump_json()
 
     try:
-        hunter_resp = asyncio.run(
+        hunter_resp = _run_awaitable(
             router.invoke(
                 ModelRequest(
                     tier="frontier",
@@ -464,7 +477,7 @@ def run_blue_cycle_agentic(
     opa_allowed = False
     if triage_dto.threat_category == ThreatCategory.CREDENTIAL_READ and gap_target_path:
         graph = graph.advance_step(IncidentPhase.DETECT)
-        det_resp = asyncio.run(
+        det_resp = _run_awaitable(
             router.invoke(
                 ModelRequest(
                     tier="frontier",
@@ -599,7 +612,7 @@ def build_langgraph_workflow(
             prompt_version="1.0.0",
             trace_id=trace_id,
         )
-        resp = asyncio.run(router.invoke(req))
+        resp = _run_awaitable(router.invoke(req))
         if ledger is not None:
             ledger.append_entry(
                 trace_id=trace_id,

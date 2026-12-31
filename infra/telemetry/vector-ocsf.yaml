@@ -50,9 +50,15 @@ transforms:
         pod = p.pod
         args_str = truncate(string(p.arguments) ?? "", limit: 4096)
         event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
+        corr_ns = string(pod.namespace) ?? "unknown"
+        corr_pod = string(pod.name) ?? "unknown"
+        corr_ts = string(event_ts) ?? ""
+        corr_min = slice(corr_ts, 0, 16) ?? corr_ts
+        corr_id = sha2(corr_ns + ":" + corr_pod + ":" + corr_min, variant: "SHA-256")
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
+          "correlation_id": corr_id,
           "time": event_ts,
           "metadata": {
             "version": "1.10.0",
@@ -92,6 +98,11 @@ transforms:
         pod = p.pod
         act = string(k.action) ?? "KPROBE_ACTION_POST"
         event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
+        corr_ns = string(pod.namespace) ?? "unknown"
+        corr_pod = string(pod.name) ?? "unknown"
+        corr_ts = string(event_ts) ?? ""
+        corr_min = slice(corr_ts, 0, 16) ?? corr_ts
+        corr_id = sha2(corr_ns + ":" + corr_pod + ":" + corr_min, variant: "SHA-256")
         enforced = "post"
         sev = 3
         if act == "KPROBE_ACTION_OVERRIDE" || act == "LSM_ACTION_OVERRIDE" {
@@ -104,6 +115,7 @@ transforms:
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
+          "correlation_id": corr_id,
           "time": event_ts,
           "metadata": {
             "version": "1.10.0",
@@ -165,6 +177,13 @@ transforms:
       } else {
         prio = downcase(string(evt.priority) ?? "notice")
         event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
+        ns_val = get(evt.output_fields, ["k8s.ns.name"]) ?? null
+        pod_val = get(evt.output_fields, ["k8s.pod.name"]) ?? null
+        corr_ns = string(ns_val) ?? "unknown"
+        corr_pod = string(pod_val) ?? "unknown"
+        corr_ts = string(event_ts) ?? ""
+        corr_min = slice(corr_ts, 0, 16) ?? corr_ts
+        corr_id = sha2(corr_ns + ":" + corr_pod + ":" + corr_min, variant: "SHA-256")
         sev = 2
         if prio == "emergency" || prio == "alert" || prio == "critical" {
           sev = 5
@@ -176,6 +195,7 @@ transforms:
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
+          "correlation_id": corr_id,
           "time": event_ts,
           "metadata": {
             "version": "1.10.0",
@@ -405,3 +425,21 @@ tests:
               assert_eq!(.dlq, true)
               assert_eq!(.source_component, "falco")
               assert_eq!(.parse_error, "missing_falco_rule")
+
+  - name: "cross_sensor_correlation_id_tetragon_matches_falco"
+    inputs:
+      - insert_at: "normalize_tetragon_ocsf"
+        type: log
+        log_fields:
+          message: '{"time":"2026-12-31T08:42:01Z","process_lsm":{"action":"LSM_ACTION_SIGKILL","function_name":"bprm_check_security","policy_name":"aegis-tmp-exec-enforce","process":{"pid":10,"binary":"/bin/sh","pod":{"name":"worker-0","namespace":"range-dev","container":{"name":"worker"}}}}}'
+      - insert_at: "normalize_falco_ocsf"
+        type: log
+        log_fields:
+          message: '{"time":"2026-12-31T08:42:49Z","priority":"WARNING","rule":"AEGIS Exec From Temp Directory","output":"tmp exec","output_fields":{"k8s.ns.name":"range-dev","k8s.pod.name":"worker-0"}}'
+    outputs:
+      - extract_from: "strip_dlq_flag"
+        conditions:
+          - type: vrl
+            source: |
+              expected = sha2("range-dev:worker-0:2026-12-31T08:42", variant: "SHA-256")
+              assert_eq!(.correlation_id, expected)

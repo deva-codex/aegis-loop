@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from contracts import mcp_tools
-from contracts.audit import AuditEntry, LedgerCheckpoint
+from contracts.audit import AuditEntry, LedgerCheckpoint, OpaDecisionInput
 from contracts.incident import IncidentGraph, SanitizedTriageDTO
 from contracts.ocsf import (
     APIActivityEvent,
@@ -34,6 +34,7 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "incident_graph": IncidentGraph,
     "audit_entry": AuditEntry,
     "ledger_checkpoint": LedgerCheckpoint,
+    "opa_decision_input": OpaDecisionInput,
 }
 
 

@@ -395,3 +395,73 @@ def test_vector_dlq_and_least_privilege_netpol_static() -> None:
             for port in rule.get("ports", []):
                 if port.get("port") == 5432:
                     assert rule["to"][0]["podSelector"]["matchLabels"]["app"] == "aegis-postgres"
+
+
+def test_opa_input_contract_frozen_prompts_and_running_event_loop() -> None:
+    import asyncio
+
+    opa_mod = _load("purple-judge/opa_client.py", "e2e_opa_schema")
+    wf = _load("blue-mesh/workflow.py", "e2e_wf_async")
+    from contracts.interfaces import ModelResponse
+
+    # 1. Extra/malformed fields rejected fail-closed by OpaDecisionInput before HTTP call
+    client = opa_mod.SafeOpaClient("http://127.0.0.1:1/unreachable", timeout_seconds=0.1)
+    bad = client.authorize({"caller": "hunter-node", "tool_name": "query_siem", "rogue": True})
+    assert bad.decision == "deny" and "OPA_INVALID_INPUT" in bad.reasons
+
+    # 2. verify_pinned_prompts returns an immutable mapping (cannot be mutated in memory)
+    prompts = wf.verify_pinned_prompts(REPO_ROOT / "blue-mesh/prompts/pinned_prompts.json")
+    with pytest.raises(TypeError):
+        prompts["triage"] = "tampered in memory"
+
+    # 3. _run_awaitable works safely from inside an already-running asyncio event loop
+    class _AsyncRouter:
+        async def invoke(self, _req):  # type: ignore[no-untyped-def]
+            await asyncio.sleep(0)
+            return ModelResponse(
+                content="ok-from-running-loop",
+                model_id="stub",
+                model_version="1.0",
+                input_tokens=10,
+                output_tokens=5,
+                cost_usd=0.001,
+                latency_ms=1.0,
+            )
+
+    class _AllowOpa:
+        def authorize(self, _payload, *, trace_id=None):  # type: ignore[no-untyped-def]
+            return PolicyVerdict(decision="allow", policy_version="v0.1.0")
+
+    am = _load("blue-mesh/audit_middleware.py", "e2e_am_async")
+    missed_ev = FileActivityEvent(
+        evidence_id=uuid4(),
+        trace_id=uuid4(),
+        time=NOW,
+        metadata=Metadata(product=Product(name="tetragon", vendor_name="cilium"), uid=uuid4()),
+        activity_id=2,
+        type_uid=100102,
+        severity_id=SeverityId.HIGH,
+        raw_data_sha256="e" * 64,
+        actor=Actor(
+            process=ProcessInfo(
+                pid=99,
+                name="/bin/cat",
+                container=ContainerContext(namespace="range-dev", pod_name="worker-0"),
+            )
+        ),
+        file=FileInfo(name="custom_api_key.txt", path="/srv/fixture/custom_api_key.txt"),
+    )
+
+    async def _inside_loop():  # type: ignore[no-untyped-def]
+        return wf.run_blue_cycle_agentic(
+            missed_ev,
+            audit=am.InMemoryAuditMiddleware(),
+            router=_AsyncRouter(),
+            opa_client=_AllowOpa(),
+            human_approved=True,
+            gap_target_path="/srv/fixture/custom_api_key.txt",
+        )
+
+    outcome = asyncio.run(_inside_loop())
+    assert outcome.mode == "agentic" and outcome.opa_allowed is True
+    assert outcome.total_model_cost_usd == 0.002

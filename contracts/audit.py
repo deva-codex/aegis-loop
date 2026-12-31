@@ -33,6 +33,24 @@ class PolicyVerdict(StrictAuditModel):
     blast_radius_level: Literal["low", "medium", "high", "critical"] = "low"
 
 
+class OpaDecisionInput(StrictAuditModel):
+    """Strict input contract matching purple-judge/policies/aegis_gate.rego."""
+
+    caller: SafeIdentifier
+    tool_name: SafeIdentifier
+    namespace: SafeIdentifier | None = None
+    recent_count: int | None = Field(default=None, ge=0, le=100000)
+    ttl_seconds: int | None = Field(default=None, ge=0, le=86400)
+    human_approval_token_valid: bool = False
+    passing_sandbox_run: bool = False
+    pod_selector: dict[str, str] = Field(default_factory=dict, max_length=16)
+    action_mode: str | None = Field(default=None, max_length=32)
+    enabled: bool | None = None
+    mode: str | None = Field(default=None, max_length=32)
+    reason: str | None = Field(default=None, max_length=64)
+    auto_rollback_count: int | None = Field(default=None, ge=0, le=100)
+
+
 AuditEventType = Literal[
     "telemetry_ingested",
     "triage_completed",
