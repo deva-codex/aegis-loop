@@ -3,6 +3,7 @@ name: AEGIS-LOOP Security & Regression CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -29,7 +30,7 @@ jobs:
         run: mypy contracts tests/test_contracts.py
       - name: Policy drift check (Python Registry vs OPA Rego)
         run: python infra/scripts/check_policy_drift.py
-      - name: Full pytest + E2E + 50-case prompt-injection regression
+      - name: Full pytest + E2E + dashboard + 50-case prompt-injection regression
         run: pytest -v
       - name: Export deterministic JSON Schemas & SHA-256 manifest
         run: python -m contracts.export_schemas
@@ -75,33 +76,74 @@ jobs:
   build-sbom-and-sign:
     runs-on: ubuntu-24.04
     needs: [contracts-and-agentic-redteam, sast-and-iac-scan]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: target-api
+            context: cyber-range/apps
+            dockerfile: cyber-range/apps/Dockerfile
+          - name: benign-loadgen
+            context: cyber-range/loadgen
+            dockerfile: cyber-range/loadgen/Dockerfile
+          - name: aegis-dashboard
+            context: .
+            dockerfile: infra/docker/Dockerfile.dashboard
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build target-api image
-        run: docker build -t ghcr.io/${{ github.repository }}/target-api:${{ github.sha }} cyber-range/apps
+      - name: Compute immutable image tags
+        id: meta
+        run: |
+          REPO_LC="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          IMG="ghcr.io/${REPO_LC}/${{ matrix.name }}"
+          echo "image=${IMG}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="latest"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Build container image (${{ matrix.name }})
+        run: >
+          docker build -f "${{ matrix.dockerfile }}"
+          -t "${{ steps.meta.outputs.image }}:${{ github.sha }}"
+          -t "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"
+          "${{ matrix.context }}"
       - name: Trivy container vulnerability scan (fixable HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
+          image-ref: ${{ steps.meta.outputs.image }}:${{ github.sha }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Generate container CycloneDX SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          image: ghcr.io/${{ github.repository }}/target-api:${{ github.sha }}
+          image: ${{ steps.meta.outputs.image }}:${{ github.sha }}
           format: cyclonedx-json
-          output-file: sbom-target-api.cdx.json
+          output-file: sbom-${{ matrix.name }}.cdx.json
       - name: Upload container SBOM artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sbom-target-api-cyclonedx
-          path: sbom-target-api.cdx.json
+          name: sbom-${{ matrix.name }}-cyclonedx
+          path: sbom-${{ matrix.name }}.cdx.json
+      - name: Login to GHCR (built-in GITHUB_TOKEN)
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push image & capture immutable digest
+        id: push
+        run: |
+          docker push "${{ steps.meta.outputs.image }}:${{ github.sha }}"
+          docker push "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"
+          DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.meta.outputs.image }}:${{ github.sha }}")"
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "Pushed immutable digest: ${DIGEST}"
       - name: Install Cosign (v4.1.4)
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Verify Cosign readiness
+      - name: Keyless Sigstore Cosign sign
         run: |
-          cosign version
-          echo "Keyless signing activates once GHCR push is enabled:"
-          echo "cosign sign --yes ghcr.io/${{ github.repository }}/target-api@<DIGEST>"
+          cosign sign --yes "${{ steps.push.outputs.digest }}"

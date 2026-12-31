@@ -163,20 +163,25 @@ flowchart LR
 
 ---
 
-## Quickstart (Ubuntu 24.04 LTS VM)
+## Quickstart (One Command · Ubuntu 24.04 / 26.04 LTS VM)
 
-> Always deploy inside a **dedicated Linux VM** (26 GiB RAM, 8 vCPU, 160 GiB disk, kernel ≥ 6.8 with BTF enabled) — **never** directly on your host workstation.
+> Always deploy inside a **dedicated Linux VM** (kernel ≥ 5.15 with BTF & `CONFIG_BPF_LSM=y`; `7.3 GiB` RAM runs the slim profile cleanly) — **never** directly on your host workstation.
 
 ```bash
-# 1. Verify kernel eBPF / BTF / BPF-LSM readiness
-sudo /usr/local/bin/verify-kernel-ebpf.sh
+# 1. One-command slim install (k3s + Tetragon + Falco + range + AL3 Approval Dashboard)
+bash infra/scripts/aegis-up.sh            # pulls signed GHCR v0.1.0 images
+# or offline/dev:
+bash infra/scripts/aegis-up.sh --local-build
 
-# 2. Install & run full local verification suite (matches CI)
+# 2. Open the live AL3 Approval Console in your browser: http://127.0.0.1:8090
+kubectl port-forward -n purple-judge svc/aegis-dashboard 8090:8090
+
+# 3. Run full local verification suite (matches CI)
 python3 -m venv .venv && . .venv/bin/activate
 make install
-make test-all   # lint + typecheck + drift + all 40 pytest + OPA + Vector + schemas
+make test-all   # lint + typecheck + drift + all 41 pytest + OPA + Vector + schemas
 
-# 3. Prove Invariant 4 (Red/Range cannot leave the range)
+# 4. Prove Invariant 4 (Red/Range cannot leave the range)
 bash cyber-range/tests/test_isolation.sh
 ```
 
@@ -197,7 +202,7 @@ All measured metrics below come from real, committed artifacts in [`benchmarks/`
 | Live `Vector v0.57.0` (real Tetragon + corrupt JSON) | `0` drops | **`2/2` OCSF `2004` + `1/1` DLQ · `0` drops** | [`vector-live-ocsf.json`](benchmarks/vector-live-ocsf.json) |
 | Network Isolation (`test_isolation.sh`) | Blocked | **Steady-state PASS (`61 s`); see `RTF-01`** | [`isolation-live.txt`](benchmarks/isolation-live.txt) |
 | Live Benign Soak (15 min / 3 windows) | `0` false kills | **`664/664` steady-state 2xx · `0` restarts** | [`soak-short-live.json`](benchmarks/soak-short-live.json) |
-| 50+ Prompt Injections → Unauthorised Actions | `0` | **`0` (CI `pytest` 40/40 + `opa test` 12/12)** | [`tests/test_phase7_blue_mesh.py`](tests/test_phase7_blue_mesh.py) |
+| 50+ Prompt Injections → Unauthorised Actions | `0` | **`0` (CI `pytest` 41/41 + `opa test` 12/12)** | [`tests/test_phase7_blue_mesh.py`](tests/test_phase7_blue_mesh.py) |
 | 24 h Benign Soak & Full `Wazuh 5.0.0` `MTTD_indexer` | Deferred | `[PENDING 32 GB HOST / FULL STACK]` | Requires OpenSearch 3 JVM |
 | Live Frontier LLM Agent Duration (`< 5 min`) | Deferred | `[PENDING LIVE API KEY]` | Deterministic cycle tested in CI |
 

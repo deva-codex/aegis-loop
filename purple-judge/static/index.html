@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEGIS-LOOP · AL3 Approval Console</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --card: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --indigo: #818cf8;
+      --amber: #fbbf24;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #112240 0%, var(--bg) 52%);
+      color: var(--text); min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border); padding: 16px 28px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      background: rgba(8, 13, 26, 0.85); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 12px var(--emerald); }
+    .dot.danger { background: var(--rose); box-shadow: 0 0 12px var(--rose); }
+    h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: 1px solid var(--border); background: #1e293b; color: var(--text);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); border-color: transparent; }
+    button.approve { background: #059669; border-color: #10b981; }
+    button.reject { background: #334155; border-color: #64748b; }
+    button.kill { background: #9f1239; border-color: var(--rose); }
+    button.kill.active { background: #065f46; border-color: var(--emerald); }
+    main { max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .card {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .banner {
+      padding: 12px 16px; border-radius: 10px; font-size: 13px; border: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.08); color: var(--text);
+    }
+    .banner.warn { background: rgba(244, 63, 94, 0.14); border-color: var(--rose); }
+    .approval { border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 14px; background: #0b1222; }
+    .approval-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      background: #1e293b; color: var(--sky);
+    }
+    .badge.pending { color: var(--amber); background: rgba(251, 191, 36, 0.15); }
+    .badge.approved { color: var(--emerald); background: rgba(52, 211, 153, 0.15); }
+    .badge.rejected { color: var(--rose); background: rgba(244, 63, 94, 0.15); }
+    pre {
+      background: #050811; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+      color: #cbd5e1; margin: 10px 0;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    input[type="text"], input[type="password"] {
+      background: #050811; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 8px; font-size: 13px; min-width: 220px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .mono { font-family: var(--mono); word-break: break-all; }
+    .bench-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; font-size: 13px; }
+    .bench-item { background: #0b1222; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div id="statusDot" class="dot"></div>
+      <div>
+        <h1>AEGIS-LOOP · AL3 Approval Console</h1>
+        <div class="sub">Human-gated eBPF enforcement · OPA-authorized · Hash-chained audit ledger</div>
+      </div>
+    </div>
+    <div class="actions">
+      <input id="tokenInput" type="password" placeholder="Operator token (if set)" />
+      <button id="runCycleBtn" class="primary">▶ Run S1 Cycle</button>
+      <button id="verifyBtn">✓ Verify Ledger</button>
+      <button id="killBtn" class="kill">⏻ Flip Kill Switch</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="notice" class="banner">Connecting to AEGIS-LOOP governance API…</div>
+
+    <section class="grid-4">
+      <div class="card"><div class="kpi-label">Autonomy Ceiling</div><div class="kpi-val" style="color:var(--emerald)">AL3</div><div class="kpi-sub">Human approval required</div></div>
+      <div class="card"><div class="kpi-label">Pending Approvals</div><div id="kpiPending" class="kpi-val">0</div><div class="kpi-sub">Waiting on operator</div></div>
+      <div class="card"><div class="kpi-label">Ledger Integrity</div><div id="kpiLedger" class="kpi-val" style="color:var(--emerald)">OK</div><div id="kpiLedgerSub" class="kpi-sub">SHA-256 chain</div></div>
+      <div class="card"><div class="kpi-label">Kill Switch (Tier 2)</div><div id="kpiKill" class="kpi-val">OFF</div><div class="kpi-sub">Out-of-band stop</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Pending &amp; Recent AL3 Policy Approvals <span class="sub">Zero auto-merge · ConfigMap-safe Postfix</span></h2>
+      <div id="approvalsList"><div class="sub">No approvals yet — click <strong>▶ Run S1 Cycle</strong> to generate a missed-attack draft and test the full loop.</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Live Verified VM Benchmarks <span class="sub">Committed artifacts from benchmarks/</span></h2>
+      <div id="benchGrid" class="bench-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>Tamper-Evident Audit Ledger <span class="sub">Latest 50 SHA-256 chained records</span></h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Seq</th><th>Event</th><th>Actor</th><th>Rationale</th><th>Entry Hash</th></tr></thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const make = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined && text !== null) n.textContent = String(text);
+      return n;
+    };
+    const headers = () => {
+      const h = { "Content-Type": "application/json" };
+      const tok = el("tokenInput").value.trim();
+      if (tok) h["X-AEGIS-Operator-Token"] = tok;
+      return h;
+    };
+    const notify = (msg, warn = false) => {
+      const b = el("notice");
+      b.textContent = msg;
+      b.className = warn ? "banner warn" : "banner";
+    };
+
+    let currentKill = false;
+
+    async function refresh() {
+      const [status, approvals, ledger] = await Promise.all([
+        fetch("/v1/status").then((r) => r.json()),
+        fetch("/v1/approvals").then((r) => r.json()),
+        fetch("/v1/ledger").then((r) => r.json()),
+      ]);
+
+      currentKill = Boolean(status.kill_switch_active);
+      el("kpiPending").textContent = String(status.pending_approvals);
+      el("kpiLedger").textContent = status.ledger_ok ? "VALID" : "TAMPERED";
+      el("kpiLedger").style.color = status.ledger_ok ? "var(--emerald)" : "var(--rose)";
+      el("kpiLedgerSub").textContent = status.ledger_message;
+      el("kpiKill").textContent = currentKill ? "ACTIVE" : "OFF";
+      el("kpiKill").style.color = currentKill ? "var(--rose)" : "var(--text)";
+      el("statusDot").className = currentKill || !status.ledger_ok ? "dot danger" : "dot";
+      el("killBtn").textContent = currentKill ? "↻ Clear Kill Switch" : "⏻ Flip Kill Switch";
+      el("killBtn").className = currentKill ? "kill active" : "kill";
+
+      renderApprovals(approvals.approvals || []);
+      renderBenchmarks(status.benchmarks || {});
+      renderLedger(ledger.entries || []);
+      if (currentKill) {
+        notify("Tier 2 Kill Switch ACTIVE — all policy promotions are blocked immediately.", true);
+      } else {
+        notify(`Connected · OPA=${status.opa_connected ? "live" : "local-sim"} · Auth=${status.auth_required ? "token required" : "loopback open"}`);
+      }
+    }
+
+    function renderApprovals(items) {
+      const root = el("approvalsList");
+      root.replaceChildren();
+      if (!items.length) {
+        root.appendChild(make("div", "sub", "No approvals yet — click 'Run S1 Cycle' to simulate a missed secret-read attack."));
+        return;
+      }
+      for (const a of items) {
+        const card = make("div", "approval");
+        const head = make("div", "approval-head");
+        const title = make("div", "", `Scenario ${a.scenario_id} · Missed ${a.missed_ability_id} · ns=${a.namespace}`);
+        title.style.fontWeight = "700";
+        const badges = make("div", "row");
+        badges.style.marginTop = "0";
+        badges.appendChild(make("span", `badge ${a.status}`, a.status));
+        badges.appendChild(make("span", "badge", `blast: ${a.blast_radius}`));
+        badges.appendChild(make("span", "badge", a.replay_blocked ? "blocked in kernel" : "not enforced yet"));
+        head.append(title, badges);
+        card.appendChild(head);
+
+        const cm = a.confusion_matrix || {};
+        const sc = a.scorecard_after_decision || a.scorecard_before_approval || {};
+        const stats = make(
+          "div",
+          "kpi-sub",
+          `TP=${cm.tp ?? 0} FP=${cm.fp ?? 0} FN=${cm.fn ?? 0} TN=${cm.tn ?? 0} · Coverage ${(sc.attack_coverage_before ?? 0) * 100}% -> ${(sc.attack_coverage_after ?? 0) * 100}% · FPR ${(sc.false_positive_rate ?? 0) * 100}% · Cost $${sc.cost_per_incident_usd ?? 0}`
+        );
+        stats.style.marginTop = "8px";
+        card.appendChild(stats);
+
+        card.appendChild(make("pre", "", a.proposed_enforce_yaml || a.draft_observe_yaml));
+
+        if (a.status === "pending") {
+          const row = make("div", "row");
+          const note = make("input");
+          note.type = "text";
+          note.placeholder = "Optional operator note…";
+          const okBtn = make("button", "approve", "✓ Approve & Enforce (AL3)");
+          okBtn.onclick = () => decide(a.approval_id, "approve", note.value);
+          const noBtn = make("button", "reject", "✕ Reject");
+          noBtn.onclick = () => decide(a.approval_id, "reject", note.value);
+          row.append(note, okBtn, noBtn);
+          card.appendChild(row);
+        } else {
+          card.appendChild(make("div", "sub", `Decided ${a.decided_at} · Note: ${a.operator_note || "none"}`));
+        }
+        root.appendChild(card);
+      }
+    }
+
+    function renderBenchmarks(b) {
+      const root = el("benchGrid");
+      root.replaceChildren();
+      const rows = [
+        ["Clean VM → k3s", b["bootstrap-timing"] ? `${b["bootstrap-timing"].bootstrap_seconds}s` : "not loaded"],
+        ["/tmp Exec Block", b["ebpf-s1-live"] ? `${b["ebpf-s1-live"].tmp_exec_to_sigkill_ms} ms SIGKILL` : "not loaded"],
+        ["S1 Secret Guard", b["ebpf-s1-live"] ? `${b["ebpf-s1-live"].s1_exec_to_sigkill_ms} ms (exit ${b["ebpf-s1-live"].s1_enforced_exit_code})` : "not loaded"],
+        ["OPA Live (200 evals)", b["opa-live-bench"] ? `p50 ${b["opa-live-bench"].opa_latency_ms.p50} ms · p95 ${b["opa-live-bench"].opa_latency_ms.p95} ms` : "not loaded"],
+        ["Vector DLQ Drops", b["vector-live-ocsf"] ? `${b["vector-live-ocsf"].silent_drops} silent drops` : "not loaded"],
+        ["15-Min Benign Soak", b["soak-short-live"] ? `${b["soak-short-live"].steady_state_requests} ok · ${b["soak-short-live"].pod_restarts_false_kills} kills` : "not loaded"],
+      ];
+      for (const [k, v] of rows) {
+        const box = make("div", "bench-item");
+        box.append(make("div", "kpi-label", k), make("div", "", v));
+        root.appendChild(box);
+      }
+    }
+
+    function renderLedger(entries) {
+      const body = el("ledgerBody");
+      body.replaceChildren();
+      for (const e of [...entries].reverse()) {
+        const tr = make("tr");
+        tr.append(
+          make("td", "mono", e.sequence_no),
+          make("td", "mono", e.event_type),
+          make("td", "mono", e.actor_component),
+          make("td", "", e.stated_rationale),
+          make("td", "mono", String(e.entry_hash || "").slice(0, 18) + "…"),
+        );
+        body.appendChild(tr);
+      }
+    }
+
+    async function decide(id, decision, operator_note) {
+      const r = await fetch(`/v1/approvals/${id}/decision`, {
+        method: "POST", headers: headers(),
+        body: JSON.stringify({ decision, operator_note }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        notify(`Decision blocked (${r.status}): ${data.error || data.detail}`, true);
+        return;
+      }
+      notify(`Proposal ${decision}d! Replay blocked in kernel: ${data.replay_blocked}`);
+      await refresh();
+    }
+
+    el("runCycleBtn").onclick = async () => {
+      const r = await fetch("/v1/cycles/run", {
+        method: "POST", headers: headers(),
+        body: JSON.stringify({ benign_count: 20, cost_usd: 0.05 }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        notify(`Run failed (${r.status}): ${data.error}`, true);
+        return;
+      }
+      notify(`New S1 draft ready (${data.approval_id.slice(0, 8)}…) — awaiting human approval!`);
+      await refresh();
+    };
+
+    el("verifyBtn").onclick = async () => {
+      const r = await fetch("/v1/ledger/verify").then((res) => res.json());
+      notify(`Ledger verification: ${r.ok ? "VALID" : "FAILED"} (${r.message})`, !r.ok);
+    };
+
+    el("killBtn").onclick = async () => {
+      const r = await fetch("/v1/kill-switch", {
+        method: "POST", headers: headers(),
+        body: JSON.stringify({ active: !currentKill, reason: "Dashboard toggle" }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        notify(`Kill switch error (${r.status}): ${data.error}`, true);
+        return;
+      }
+      await refresh();
+    };
+
+    refresh().catch((err) => notify(`Failed to load status: ${err}`, true));
+  </script>
+</body>
+</html>

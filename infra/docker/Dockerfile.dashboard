@@ -1,0 +1,36 @@
+# Hardened non-root image for the AEGIS-LOOP AL3 Approval & Governance Dashboard (UID 10001)
+FROM python:3.12-slim AS builder
+WORKDIR /build
+COPY pyproject.toml ./
+COPY contracts ./contracts
+COPY purple-judge ./purple-judge
+COPY blue-mesh ./blue-mesh
+COPY ebpf-policies ./ebpf-policies
+RUN python3 -m venv /opt/venv && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir "."
+
+FROM python:3.12-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd --gid 10001 aegis && \
+    useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin aegis && \
+    mkdir -p /app /data && \
+    chown -R aegis:aegis /app /data
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 contracts /app/contracts
+COPY --chown=10001:10001 purple-judge /app/purple-judge
+COPY --chown=10001:10001 blue-mesh /app/blue-mesh
+COPY --chown=10001:10001 ebpf-policies /app/ebpf-policies
+COPY --chown=10001:10001 benchmarks /app/benchmarks
+
+WORKDIR /app
+USER 10001:10001
+EXPOSE 8090
+CMD ["python3", "purple-judge/api.py", "--host", "0.0.0.0", "--port", "8090", "--db-path", "/data/ledger.db"]
