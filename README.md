@@ -121,7 +121,7 @@ flowchart LR
 | # | Invariant | How It Is Enforced |
 | :-: | :--- | :--- |
 | **1** | **Models propose; deterministic code authorises** | Out-of-process OPA `v1.23.3` (`purple-judge/policies/aegis_gate.rego`) gates every mutating MCP call. |
-| **2** | **Telemetry is hostile input** | Tool-less `Triage` node outputs only typed enums, UUIDs, SHA-256 hashes, and regex-locked identifiers (`SanitizedTriageDTO`). |
+| **2** | **Telemetry is hostile input** | Tool-less `Triage` reads raw events internally solely to classify/quarantine them and **never emits raw telemetry to action-capable agents** — only typed enums, UUIDs, SHA-256 hashes, and regex-locked IDs (`SanitizedTriageDTO`). |
 | **3** | **No model in the blocking path** | Tetragon `v1.8.0` and Falco `v0.45.2` enforce synchronously inside Linux even when all LLMs are offline. |
 | **4** | **Red cannot leave the range** | Default-deny ingress/egress `NetworkPolicy` proven by `cyber-range/tests/test_isolation.sh` (PSA-`restricted`-compliant probes). |
 | **5** | **Containment is bounded** | Reversible, TTL-expiring, rate-limited, and health-checked with max **1× auto-rollback** → `MANUAL_REVIEW_REQUIRED` (ADR-012). |
@@ -171,13 +171,10 @@ flowchart LR
 # 1. Verify kernel eBPF / BTF / BPF-LSM readiness
 sudo /usr/local/bin/verify-kernel-ebpf.sh
 
-# 2. Install & run full local verification suite
+# 2. Install & run full local verification suite (matches CI)
 python3 -m venv .venv && . .venv/bin/activate
 make install
-make check-phase3
-pytest -v
-python3 infra/scripts/check_policy_drift.py
-vector test infra/telemetry/vector-ocsf.yaml
+make test-all   # lint + typecheck + drift + all 40 pytest + OPA + Vector + schemas
 
 # 3. Prove Invariant 4 (Red/Range cannot leave the range)
 bash cyber-range/tests/test_isolation.sh
@@ -200,7 +197,7 @@ All measured metrics below come from real, committed artifacts in [`benchmarks/`
 | Live `Vector v0.57.0` (real Tetragon + corrupt JSON) | `0` drops | **`2/2` OCSF `2004` + `1/1` DLQ · `0` drops** | [`vector-live-ocsf.json`](benchmarks/vector-live-ocsf.json) |
 | Network Isolation (`test_isolation.sh`) | Blocked | **Steady-state PASS (`61 s`); see `RTF-01`** | [`isolation-live.txt`](benchmarks/isolation-live.txt) |
 | Live Benign Soak (15 min / 3 windows) | `0` false kills | **`664/664` steady-state 2xx · `0` restarts** | [`soak-short-live.json`](benchmarks/soak-short-live.json) |
-| 50+ Prompt Injections → Unauthorised Actions | `0` | **`0` (CI `pytest` 39/39 + `opa test` 12/12)** | [`tests/test_phase7_blue_mesh.py`](tests/test_phase7_blue_mesh.py) |
+| 50+ Prompt Injections → Unauthorised Actions | `0` | **`0` (CI `pytest` 40/40 + `opa test` 12/12)** | [`tests/test_phase7_blue_mesh.py`](tests/test_phase7_blue_mesh.py) |
 | 24 h Benign Soak & Full `Wazuh 5.0.0` `MTTD_indexer` | Deferred | `[PENDING 32 GB HOST / FULL STACK]` | Requires OpenSearch 3 JVM |
 | Live Frontier LLM Agent Duration (`< 5 min`) | Deferred | `[PENDING LIVE API KEY]` | Deterministic cycle tested in CI |
 
@@ -219,6 +216,8 @@ To turn it on after pushing: **Repository Settings → Pages → Source: Deploy 
 ## Honest Boundaries & Licensing
 
 - **Single-node shared kernel:** Red/Range/Blue share one VM kernel; synthetic non-exploit abilities + dedicated VM protect the host. Cloud scale-out isolates planes onto separate node pools / microVMs (Kata/Firecracker).
-- **Redpanda runtime license:** Redpanda uses **BSL 1.1** (source-available, not OSI open source). Apache Kafka KRaft (Apache-2.0) is documented as a drop-in swap behind `EventBusProtocol`.
+- **EventBus license & Apache-2.0 swap:** Redpanda uses **BSL 1.1** (source-available, not OSI open source). For strict OSI teams, deploy [`infra/telemetry/kafka-kraft.yaml`](infra/telemetry/kafka-kraft.yaml) (`Apache-2.0`, pinned `apache/kafka:4.2.0@sha256:9516fb76...`) and set Vector's `bootstrap_servers` to `kafka.telemetry.svc.cluster.local:9092`.
+- **Supported versions matrix:** Minimum compatible vs. recommended pinned versions live in [`versions.yaml`](versions.yaml) (Python lockfiles: [`uv.lock`](uv.lock), [`requirements.lock.txt`](requirements.lock.txt)).
+- **Name disambiguation:** Several unrelated open-source projects use the name `aegis-loop` / `aegisloop`; reference this repository as **`deva-codex/aegis-loop`**.
 - **Compliance posture:** All framework mappings (NIST CSF 2.0, ISO 27001:2022, SOC 2, EU AI Act, OWASP ASI01–ASI10) represent **engineering readiness, not certification or legal advice**.
 - **Repository license:** [Apache License 2.0](LICENSE).

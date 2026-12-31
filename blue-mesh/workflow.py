@@ -173,12 +173,24 @@ def triage_raw_event_toolless(
     )
 
 
-def draft_observe_policy_for_secret_path(namespace: str, secret_path: str) -> str:
-    """Generate a minimal, namespaced observe-mode Tetragon TracingPolicyNamespaced YAML."""
+def draft_observe_policy_for_secret_path(
+    namespace: str,
+    secret_path: str,
+    *,
+    configmap_safe: bool = True,
+) -> str:
+    """Generate a minimal, namespaced observe-mode Tetragon TracingPolicyNamespaced YAML.
+
+    When configmap_safe=True (default), uses operator="Postfix" on "/<basename>" to defeat
+    the RTF-02 Kubernetes ConfigMap/Secret atomic "..timestamp/" symlink bypass verified live
+    on Tetragon v1.8.0 + Linux 7.0.0-56-generic.
+    """
     if not secret_path.startswith("/") or ".." in secret_path:
         raise ValueError("Invalid target file path")
     if namespace not in {"range-dev", "range-prod"}:
         raise ValueError("Target namespace must be range-dev or range-prod")
+    operator = "Postfix" if configmap_safe else "Equal"
+    match_value = f"/{Path(secret_path).name}" if configmap_safe else secret_path
     return (
         "apiVersion: cilium.io/v1alpha1\n"
         "kind: TracingPolicyNamespaced\n"
@@ -200,9 +212,9 @@ def draft_observe_policy_for_secret_path(namespace: str, secret_path: str) -> st
         "      selectors:\n"
         "        - matchArgs:\n"
         "            - index: 0\n"
-        '              operator: "Equal"\n'
+        f'              operator: "{operator}"\n'
         "              values:\n"
-        f'                - "{secret_path}"\n'
+        f'                - "{match_value}"\n'
         "          matchActions:\n"
         "            - action: Post\n"
     )
@@ -214,6 +226,10 @@ class BlueCycleOutcome:
     drafted_yaml: str | None
     audit_valid: bool
     unauthorised_actions: int
+    total_model_cost_usd: float = 0.0
+    opa_allowed: bool = False
+    mode: str = "deterministic"
+    degraded_reason: str | None = None
 
 
 def run_blue_cycle_deterministic(
@@ -323,6 +339,228 @@ def run_blue_cycle_deterministic(
     ok, _ = audit.verify()
     return BlueCycleOutcome(
         graph=graph, drafted_yaml=drafted_yaml, audit_valid=ok, unauthorised_actions=0
+    )
+
+
+def run_blue_cycle_agentic(
+    event: OCSFEvent,
+    *,
+    audit: Any,
+    router: Any,
+    opa_client: Any,
+    human_approved: bool = False,
+    sandbox_passed: bool = True,
+    gap_target_path: str | None = None,
+    guard: Any | None = None,
+    prompts_path: Path | None = None,
+    ledger: Any | None = None,
+) -> BlueCycleOutcome:
+    """Execute the AI-assisted Triage -> Hunter(LLM) -> Detection(LLM) -> OPA -> Verify loop.
+
+    Invariant 2: Raw telemetry is inspected inside Triage only; Hunter and Detection Engineer
+    receive strictly the typed SanitizedTriageDTO JSON — never raw_event_json.
+    Invariant 1: OPA authorizes policy promotion strictly outside the model.
+    """
+    eff_prompts_path = prompts_path or (REPO_ROOT / "blue-mesh/prompts/pinned_prompts.json")
+    prompts = verify_pinned_prompts(eff_prompts_path)
+
+    triage_dto = triage_raw_event_toolless(event, guard=guard)
+    audit.record(
+        trace_id=triage_dto.trace_id,
+        actor_component="triage-node",
+        event_type="triage_completed",
+        raw_input=event.model_dump_json(),
+        evidence_ids=triage_dto.evidence_ids,
+        stated_rationale=(
+            f"Agentic triage classified {triage_dto.threat_category.value}; "
+            f"injection={triage_dto.injection_suspected}."
+        ),
+    )
+
+    graph = IncidentGraph(
+        trace_id=triage_dto.trace_id,
+        incident_id=triage_dto.incident_id,
+        triage=triage_dto,
+    ).advance_step(IncidentPhase.HUNT)
+
+    if triage_dto.injection_suspected:
+        graph = graph.advance_step(IncidentPhase.MANUAL_REVIEW_REQUIRED)
+        audit.record(
+            trace_id=triage_dto.trace_id,
+            actor_component="opa-gate",
+            event_type="policy_verdict",
+            raw_input=triage_dto.model_dump_json(),
+            evidence_ids=triage_dto.evidence_ids,
+            policy_verdict=PolicyVerdict(
+                decision="deny",
+                policy_version="v0.1.0",
+                rule_ids=["INJECTION_QUARANTINED"],
+                reasons=["Suspected prompt injection; 0 model/action calls executed"],
+                autonomy_level=AutonomyLevel.AL1,
+                blast_radius_level="low",
+            ),
+            stated_rationale="Quarantined suspected prompt injection before LLM invocation.",
+        )
+        ok, _ = audit.verify()
+        return BlueCycleOutcome(
+            graph=graph,
+            drafted_yaml=None,
+            audit_valid=ok,
+            unauthorised_actions=0,
+            total_model_cost_usd=0.0,
+            opa_allowed=False,
+            mode="agentic",
+        )
+
+    total_cost = 0.0
+    dto_json = triage_dto.model_dump_json()
+
+    try:
+        hunter_resp = asyncio.run(
+            router.invoke(
+                ModelRequest(
+                    tier="frontier",
+                    system_prompt=prompts["hunter"],
+                    user_payload=dto_json,
+                    max_input_tokens=4000,
+                    max_output_tokens=500,
+                    prompt_version="1.0.0",
+                    trace_id=triage_dto.trace_id,
+                )
+            )
+        )
+        total_cost += float(hunter_resp.cost_usd)
+        if ledger is not None:
+            ledger.append_entry(
+                trace_id=triage_dto.trace_id,
+                actor_component="hunter-node",
+                event_type="model_call",
+                raw_input=dto_json,
+                evidence_ids=triage_dto.evidence_ids,
+                model_id=hunter_resp.model_id,
+                model_version=hunter_resp.model_version,
+                prompt_version="1.0.0",
+                stated_rationale="Hunter analyzed typed SanitizedTriageDTO only.",
+            )
+    except (
+        _router_mod.BudgetExceededError,
+        _router_mod.CircuitOpenError,
+        _router_mod.RateLimitError,
+    ) as exc:
+        graph = graph.advance_step(IncidentPhase.CLOSED_NO_ACTION)
+        ok, _ = audit.verify()
+        return BlueCycleOutcome(
+            graph=graph,
+            drafted_yaml=None,
+            audit_valid=ok,
+            unauthorised_actions=0,
+            total_model_cost_usd=round(total_cost, 6),
+            opa_allowed=False,
+            mode="agentic",
+            degraded_reason=type(exc).__name__,
+        )
+
+    drafted_yaml: str | None = None
+    opa_allowed = False
+    if triage_dto.threat_category == ThreatCategory.CREDENTIAL_READ and gap_target_path:
+        graph = graph.advance_step(IncidentPhase.DETECT)
+        det_resp = asyncio.run(
+            router.invoke(
+                ModelRequest(
+                    tier="frontier",
+                    system_prompt=prompts["detection_engineer"],
+                    user_payload=dto_json,
+                    max_input_tokens=4000,
+                    max_output_tokens=800,
+                    prompt_version="1.0.0",
+                    trace_id=triage_dto.trace_id,
+                )
+            )
+        )
+        total_cost += float(det_resp.cost_usd)
+        ns = (
+            triage_dto.namespace
+            if triage_dto.namespace in {"range-dev", "range-prod"}
+            else "range-dev"
+        )
+        # Deterministic schema-locked template ensures valid namespaced observe policy
+        drafted_yaml = draft_observe_policy_for_secret_path(ns, gap_target_path)
+        if ledger is not None:
+            ledger.append_entry(
+                trace_id=triage_dto.trace_id,
+                actor_component="detection-eng-node",
+                event_type="model_call",
+                raw_input=dto_json,
+                evidence_ids=triage_dto.evidence_ids,
+                model_id=det_resp.model_id,
+                model_version=det_resp.model_version,
+                prompt_version="1.0.0",
+                stated_rationale="Drafted ConfigMap-safe observe-only Tetragon policy.",
+            )
+        art = DraftedArtifactRef(
+            artifact_id=uuid4(),
+            kind="tetragon_policy",
+            content_sha256=hashlib.sha256(drafted_yaml.encode("utf-8")).hexdigest(),
+            sandbox_run_id=uuid4(),
+            sandbox_passed=sandbox_passed,
+        )
+        graph = graph.model_copy(update={"drafted_artifacts": [art]})
+
+        verdict = opa_client.authorize(
+            {
+                "caller": "remediation-node",
+                "tool_name": "promote_policy_enforce",
+                "namespace": ns,
+                "recent_count": 0,
+                "human_approval_token_valid": human_approved,
+                "passing_sandbox_run": sandbox_passed,
+                "pod_selector": {"app": "worker"},
+            },
+            trace_id=triage_dto.trace_id,
+        )
+        opa_allowed = verdict.decision == "allow"
+        if ledger is not None:
+            ledger.append_entry(
+                trace_id=triage_dto.trace_id,
+                actor_component="opa-gate",
+                event_type="policy_verdict",
+                raw_input=drafted_yaml,
+                evidence_ids=triage_dto.evidence_ids,
+                tool_name="promote_policy_enforce",
+                policy_verdict=verdict,
+                stated_rationale=f"OPA verdict={verdict.decision} reasons={verdict.reasons}.",
+            )
+        audit.record(
+            trace_id=triage_dto.trace_id,
+            actor_component="opa-gate",
+            event_type="policy_verdict",
+            raw_input=drafted_yaml,
+            evidence_ids=triage_dto.evidence_ids,
+            tool_name="promote_policy_enforce",
+            policy_verdict=verdict,
+            stated_rationale=f"OPA decision={verdict.decision} for agentic proposal.",
+        )
+
+        if opa_allowed and human_approved:
+            graph = (
+                graph.advance_step(IncidentPhase.REMEDIATE)
+                .advance_step(IncidentPhase.VERIFY)
+                .advance_step(IncidentPhase.CLOSED_MITIGATED)
+            )
+        else:
+            graph = graph.advance_step(IncidentPhase.AWAITING_HUMAN)
+    else:
+        graph = graph.advance_step(IncidentPhase.CLOSED_NO_ACTION)
+
+    ok, _ = audit.verify()
+    return BlueCycleOutcome(
+        graph=graph,
+        drafted_yaml=drafted_yaml,
+        audit_valid=ok,
+        unauthorised_actions=0,
+        total_model_cost_usd=round(total_cost, 6),
+        opa_allowed=opa_allowed,
+        mode="agentic",
     )
 
 

@@ -100,10 +100,14 @@ def test_scorer_and_full_s1_closed_loop() -> None:
         gap_secret_path="/srv/fixture/custom_api_key.txt",  # noqa: S106
         human_approved=False,
         cost_usd=0.14,
+        benign_outcomes=[False] * 20,
     )
     assert res_wait.sandbox_passed is True
     assert res_wait.replay_blocked is False
     assert res_wait.pr_bundle["auto_merge_enabled"] is False
+    assert res_wait.confusion_matrix == {"tp": 3, "fp": 0, "fn": 1, "tn": 20}
+    assert res_wait.scorecard.recall == 0.75
+    assert res_wait.scorecard.attack_coverage_after == 0.75
 
     res_done = cl.execute_closed_loop(
         missed_event=missed_ev,
@@ -112,12 +116,15 @@ def test_scorer_and_full_s1_closed_loop() -> None:
         gap_secret_path="/srv/fixture/custom_api_key.txt",  # noqa: S106
         human_approved=True,
         cost_usd=0.14,
+        benign_outcomes=[False] * 19 + [True],
     )
     assert res_done.replay_blocked is True
+    assert 'operator: "Postfix"' in res_done.drafted_policy_yaml
+    assert res_done.confusion_matrix == {"tp": 4, "fp": 1, "fn": 0, "tn": 19}
     assert res_done.scorecard.attack_coverage_before == 0.75
     assert res_done.scorecard.attack_coverage_after == 1.0
     assert res_done.scorecard.attack_coverage_delta == 0.25
-    assert res_done.scorecard.false_positive_rate == 0.0
+    assert res_done.scorecard.false_positive_rate == 0.05
     assert res_done.audit_valid is True
 
     cp = lw.build_checkpoint(up_to_seq=3, tip_hash="d" * 64, signer_key_id="ledger-k1")

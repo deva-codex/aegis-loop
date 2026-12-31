@@ -1,0 +1,65 @@
+# Supported version matrix separating minimum compatible versions from pinned recommendations.
+# Lockfiles for exact Python x86_64 reproducibility: uv.lock, requirements.lock.txt, requirements-dev.lock.txt.
+schema_version: 1
+updated_utc: "2026-12-31"
+
+components:
+  python:
+    minimum: "3.12"
+    recommended: "3.12.x"
+    tested_live_on: "3.12.16 (Ubuntu 26.04.1 LTS & CI Ubuntu 24.04)"
+  linux_kernel:
+    minimum: "5.8 (modern_ebpf + BTF); 5.15+ (BPF LSM override)"
+    recommended: "6.8 LTS or newer with CONFIG_BPF_LSM=y & /sys/kernel/btf/vmlinux"
+    tested_live_on: "7.0.0-56-generic x86_64"
+  k3s:
+    minimum: "v1.30+"
+    recommended: "v1.36.8+k3s1"
+    tested_live_on: "v1.36.8+k3s1"
+    note: "Use Cilium eBPF CNI or host nftables egress drop on 10.42.0.0/16 to close RTF-01 kube-router startup race."
+  tetragon:
+    minimum: "v1.4+ (TracingPolicyNamespaced lsmhooks)"
+    recommended: "v1.8.0 (Helm chart 1.8.0)"
+    tested_live_on: "v1.8.0 (all 6/6 policies enabled)"
+  falco:
+    minimum: "v0.39+ (modern_ebpf + snake_case falco.yaml)"
+    recommended: "v0.45.2 (Helm chart 9.2.2)"
+    tested_live_on: "v0.45.2 (modern_ebpf, json_output: true)"
+  vector:
+    minimum: "v0.45+ (VRL sha2 + log_to_metric)"
+    recommended: "v0.57.0"
+    tested_live_on: "0.57.0 (CI + live real Tetragon JSONL)"
+  opa:
+    minimum: "v1.0+ (Rego v1 default)"
+    recommended: "v1.23.3"
+    tested_live_on: "1.23.3 (12/12 tests + 200 live HTTP evals)"
+  event_bus_redpanda:
+    license: "BSL 1.1 (source-available)"
+    minimum: "v24.x+"
+    recommended: "v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd"
+    tested_live_on: "Manifest Trivy-clean; runtime swap pending 32 GB host"
+  event_bus_kafka_kraft:
+    license: "Apache-2.0 (OSI open source)"
+    minimum: "3.9.0"
+    recommended: "4.2.0@sha256:9516fb7634bad307d17c33b589fde9023003b0cb761374f500002b980a3149b9"
+    tested_live_on: "Manifest provided at infra/telemetry/kafka-kraft.yaml (Trivy CI scanned)"
+  wazuh:
+    minimum: "5.0.0 (native Sigma engine + embedded OpenSearch 3)"
+    recommended: "5.0.0"
+    tested_live_on: "Deferred to 32 GB host (requires OpenSearch 3 JVM)"
+  caldera:
+    minimum: "5.2.0"
+    recommended: "ghcr.io/mitre/caldera:5.2.0@sha256:97a8f9fd052aaabdee76e8367d1ec985b3e44e6add0b27a28d8fee9cafe426c7"
+    tested_live_on: "GHCR verified (5.3.0 is source-tag only)"
+  postgresql:
+    minimum: "16+"
+    recommended: "17.12"
+    tested_live_on: "SQLite WAL tested live + CI; PG 17.12 DDL validated"
+  mlflow:
+    minimum: "3.x (OTel GenAI v0.1.0)"
+    recommended: "3.19.0"
+    tested_live_on: "Optional .[blue] extra"
+  spire:
+    minimum: "v1.11+ (spire.spiffe.io/v1alpha1 ClusterSPIFFEID)"
+    recommended: "v1.17.0"
+    tested_live_on: "CRD + OCI digests verified"

@@ -260,10 +260,121 @@ def test_prompts_sha256_integrity_and_full_closed_loop_e2e(tmp_path: Path) -> No
         gap_secret_path="/srv/fixture/custom_api_key.txt",
         human_approved=True,
         cost_usd=0.14,
+        benign_outcomes=[False] * 10,
     )
     assert res.replay_blocked is True
     assert res.scorecard.attack_coverage_delta == 0.25
+    assert res.confusion_matrix == {"tp": 4, "fp": 0, "fn": 0, "tn": 10}
     assert res.audit_valid is True
+
+
+def test_agentic_closed_loop_with_mock_router_opa_and_ledger(tmp_path: Path) -> None:
+    cl = _load("purple-judge/closed_loop.py", "e2e_cl_agentic")
+    scorer = _load("purple-judge/scorer.py", "e2e_scorer_agentic")
+    lw = _load("purple-judge/ledger_writer.py", "e2e_lw_agentic")
+    from contracts.interfaces import ModelResponse
+
+    seen_payloads: list[str] = []
+
+    class _StubRouter:
+        async def invoke(self, req):  # type: ignore[no-untyped-def]
+            seen_payloads.append(req.user_payload)
+            return ModelResponse(
+                content="summary-from-typed-dto",
+                model_id="stub-frontier",
+                model_version="1.0",
+                input_tokens=300,
+                output_tokens=120,
+                cost_usd=0.025,
+                latency_ms=12.0,
+            )
+
+    class _StubOpa:
+        def authorize(self, payload, *, trace_id=None):  # type: ignore[no-untyped-def]
+            allow = bool(payload.get("human_approval_token_valid")) and bool(
+                payload.get("passing_sandbox_run")
+            )
+            return PolicyVerdict(
+                decision="allow" if allow else "deny",
+                policy_version="v0.1.0",
+                rule_ids=[] if allow else ["HUMAN_APPROVAL_REQUIRED"],
+                reasons=[] if allow else ["AL3 approval token required"],
+            )
+
+    baseline = [
+        scorer.StepGroundTruth("a1", "T1059.004", 0.0, stream_detected_at_s=0.4),
+        scorer.StepGroundTruth("a2", "T1611", 2.0, stream_detected_at_s=2.6),
+        scorer.StepGroundTruth("a3", "T1552.001", 4.0, None, None, None),
+        scorer.StepGroundTruth("a4", "T1041", 6.0, stream_detected_at_s=6.5),
+    ]
+    replay = [
+        scorer.StepGroundTruth("a1", "T1059.004", 100.0, 100.2, None, 100.2, 3.8),
+        scorer.StepGroundTruth("a2", "T1611", 102.0, 102.3),
+        scorer.StepGroundTruth("a3", "T1552.001", 104.0, 104.1, 130.0, 104.1, 2.9),
+        scorer.StepGroundTruth("a4", "T1041", 106.0, 106.2, None, 106.2, 2.5),
+    ]
+    missed_ev = FileActivityEvent(
+        evidence_id=uuid4(),
+        trace_id=uuid4(),
+        time=NOW,
+        metadata=Metadata(product=Product(name="tetragon", vendor_name="cilium"), uid=uuid4()),
+        activity_id=2,
+        type_uid=100102,
+        severity_id=SeverityId.HIGH,
+        raw_data_sha256="f" * 64,
+        message="RAW_TELEMETRY_SECRET_SHOULD_NOT_LEAK_TO_LLM",
+        actor=Actor(
+            process=ProcessInfo(
+                pid=99,
+                name="/bin/cat",
+                container=ContainerContext(namespace="range-dev", pod_name="worker-0"),
+            )
+        ),
+        file=FileInfo(name="custom_api_key.txt", path="/srv/fixture/custom_api_key.txt"),
+    )
+
+    store = lw.LedgerChainStore(tmp_path / "agentic_ledger.db")
+    try:
+        denied = cl.execute_closed_loop(
+            missed_event=missed_ev,
+            baseline_steps=baseline,
+            replay_steps=replay,
+            gap_secret_path="/srv/fixture/custom_api_key.txt",
+            human_approved=False,
+            benign_outcomes=[False] * 8,
+            mode="agentic",
+            router=_StubRouter(),
+            opa_client=_StubOpa(),
+            ledger=store,
+        )
+        assert denied.mode == "agentic"
+        assert denied.replay_blocked is False
+        assert denied.confusion_matrix == {"tp": 3, "fp": 0, "fn": 1, "tn": 8}
+        assert denied.scorecard.cost_per_incident_usd == 0.05
+
+        allowed = cl.execute_closed_loop(
+            missed_event=missed_ev,
+            baseline_steps=baseline,
+            replay_steps=replay,
+            gap_secret_path="/srv/fixture/custom_api_key.txt",
+            human_approved=True,
+            benign_outcomes=[False] * 8,
+            mode="agentic",
+            router=_StubRouter(),
+            opa_client=_StubOpa(),
+            ledger=store,
+        )
+        assert allowed.replay_blocked is True
+        assert 'operator: "Postfix"' in allowed.drafted_policy_yaml
+        assert allowed.confusion_matrix == {"tp": 4, "fp": 0, "fn": 0, "tn": 8}
+        assert allowed.scorecard.cost_per_incident_usd == 0.05
+        # Verify Invariant 2: raw telemetry string NEVER reached LLM prompts
+        assert len(seen_payloads) == 4
+        assert all("RAW_TELEMETRY_SECRET_SHOULD_NOT_LEAK" not in p for p in seen_payloads)
+        ok_chain, msg = store.run_verification_job()
+        assert ok_chain is True, msg
+    finally:
+        store.close()
 
 
 def test_vector_dlq_and_least_privilege_netpol_static() -> None:
