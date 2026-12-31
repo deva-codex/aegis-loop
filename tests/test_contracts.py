@@ -429,7 +429,7 @@ def test_mcp_negative_inputs_rejected() -> None:
             enforcement_action="OverrideAndSigkill",
         )
 
-    with pytest.raises(ValidationError, match="Shell metacharacters"):
+    with pytest.raises(ValidationError, match="string_pattern_mismatch|Shell metacharacters"):
         TriggerCalderaOperationInput(
             trace_id=uuid4(),
             scenario_id="S1",

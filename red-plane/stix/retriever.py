@@ -44,7 +44,7 @@ class StixRetriever:
             CREATE VIRTUAL TABLE IF NOT EXISTS stix_fts
             USING fts5(
                 stix_id, technique_id, name, description,
-                content='stix_docs', content_rowid='rowid'
+                content='stix_docs', content_rowid='rowid', tokenize='porter unicode61'
             )
             """
         )
