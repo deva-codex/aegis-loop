@@ -42,7 +42,7 @@ def _load_local_module(rel_path: str, name: str) -> Any:
         return sys.modules[name]
     spec = spec_from_file_location(name, REPO_ROOT / rel_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load module from {path}")
+        raise ImportError(f"Cannot load module from {rel_path}")
     mod = module_from_spec(spec)
     sys.modules[name] = mod
     spec.loader.exec_module(mod)

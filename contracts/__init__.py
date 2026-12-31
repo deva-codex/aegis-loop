@@ -10,8 +10,8 @@ from contracts.audit import (
     verify_hash_chain,
 )
 from contracts.incident import (
-    AttackTechniqueId,
     AtlasTechniqueId,
+    AttackTechniqueId,
     AutonomyLevel,
     BudgetState,
     IncidentGraph,
@@ -41,8 +41,8 @@ __all__ = [
     "MCP_TOOL_REGISTRY",
     "PROTECTED_NAMESPACES",
     "APIActivityEvent",
-    "AttackTechniqueId",
     "AtlasTechniqueId",
+    "AttackTechniqueId",
     "AuditEntry",
     "AuthenticationEvent",
     "AutonomyLevel",

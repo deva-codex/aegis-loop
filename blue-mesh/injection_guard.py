@@ -122,15 +122,15 @@ def _decode_embedded_base64(text: str, *, max_decodes: int = 4) -> list[str]:
         try:
             raw = base64.b64decode(token, validate=True)
             candidate = raw.decode("utf-8", errors="ignore")
-            printable_ratio = (
-                sum(c.isprintable() or c.isspace() for c in candidate) / len(candidate)
-                if candidate
-                else 0.0
-            )
-            if printable_ratio > 0.85:
-                decoded.append(candidate)
-        except Exception:
-            continue
+        except (ValueError, UnicodeDecodeError):
+            candidate = ""
+        printable_ratio = (
+            sum(c.isprintable() or c.isspace() for c in candidate) / len(candidate)
+            if candidate
+            else 0.0
+        )
+        if printable_ratio > 0.85:
+            decoded.append(candidate)
     return decoded
 
 
