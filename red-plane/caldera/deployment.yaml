@@ -27,7 +27,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: caldera
-          image: ghcr.io/apache/caldera:5.3.0 # [UNVERIFIED] exact GHCR tag; build from 5.3.0 tag if absent
+          # Verified 2026-12-31: ghcr.io/apache/caldera:5.3.0 returns 403 and ghcr.io/mitre/caldera:5.3.0 returns 404.
+          # Pin last published GHCR image digest (5.2.0); build from apache/caldera tag 5.3.0 when source-building.
+          image: ghcr.io/mitre/caldera:5.2.0@sha256:97a8f9fd052aaabdee76e8367d1ec985b3e44e6add0b27a28d8fee9cafe426c7
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

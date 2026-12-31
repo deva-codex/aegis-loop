@@ -31,7 +31,7 @@ class _StubOpa:
 
     def authorize(self, _payload: dict[str, object], *, trace_id: object = None) -> PolicyVerdict:
         return PolicyVerdict(
-            decision=self._decision,  # type: ignore[arg-type]
+            decision=self._decision,
             policy_version="v0.1.0",
             rule_ids=self._reasons,
             reasons=self._reasons,

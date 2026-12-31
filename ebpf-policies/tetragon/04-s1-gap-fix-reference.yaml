@@ -1,5 +1,10 @@
 # Reference closed-loop policy matching the S1 gap fix (starts inactive in repo;
 # drafted by Blue Detection Engineer, tested in sandbox, promoted ONLY after AL3 approval).
+# Verified live on Tetragon v1.8.0 + Linux 7.0.0-56-generic (2026-12-31):
+#   Kubernetes ConfigMap/Secret volume mounts resolve via atomic symlinks
+#   (`/srv/fixture/..YYYY_MM_DD_.../custom_api_key.txt`), so `operator: "Equal"`
+#   silently misses reads! `operator: "Postfix"` with a single matchArgs entry
+#   matches the resolved dentry and fires `KPROBE_ACTION_SIGKILL` (`exit 137`).
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicyNamespaced
 metadata:
@@ -21,9 +26,9 @@ spec:
       selectors:
         - matchArgs:
             - index: 0
-              operator: "Equal"
+              operator: "Postfix"
               values:
-                - "/srv/fixture/custom_api_key.txt"
+                - "/custom_api_key.txt"
           matchActions:
             - action: Override
               argError: -1

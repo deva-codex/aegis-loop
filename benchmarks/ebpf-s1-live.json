@@ -1,0 +1,32 @@
+{
+  "git_sha": "905b9cf55703f136474bf77805ae102eae3b7471",
+  "measured_at_utc": "2026-12-31T08:50:49Z",
+  "kernel": "7.0.0-56-generic",
+  "k3s_version": "v1.36.8+k3s1",
+  "tetragon_version": "v1.8.0",
+  "falco_version": "v0.45.2",
+  "all_6_tracing_policies_loaded_enabled": true,
+  "s1_baseline_leaked_fixture": true,
+  "s1_baseline_rc": 0,
+  "s1_enforced_exit_code": 137,
+  "s1_enforced_blocked_in_kernel": true,
+  "s1_enforced_action": "KPROBE_ACTION_SIGKILL",
+  "s1_enforced_hook": "file_open",
+  "s1_kernel_resolved_path": "/srv/fixture/..2026_12_31_08_31_58.730125859/custom_api_key.txt",
+  "s1_exec_to_sigkill_ms": 96.94,
+  "s1_kubectl_wall_ms": 573.81,
+  "s1_benign_app_conf_ok": true,
+  "tmp_exec_enforced_child_rc": -9,
+  "tmp_exec_blocked_in_kernel": true,
+  "tmp_exec_action": "KPROBE_ACTION_SIGKILL",
+  "tmp_exec_hook": "bprm_check_security",
+  "tmp_exec_to_sigkill_ms": 0.52,
+  "pod_restarts_across_all_12_pods": 0,
+  "findings_discovered_live": [
+    "RTF-01: k3s kube-router async iptables race allows T0 outbound connect on brand-new pod before T2 deny",
+    "RTF-02: K8s ConfigMap atomic ..timestamp/ symlink bypasses Tetragon file_open Equal selector; fixed with Postfix",
+    "Vector log path fixed from /var/run/cilium/tetragon/tetragon.log to /var/log/tetragon/tetragon.log",
+    "Vector VRL syntax fixes validated live on vector 0.57.0",
+    "ghcr.io/apache/caldera:5.3.0 returns 403 / mitre:5.3.0 returns 404; pinned mitre/caldera:5.2.0 digest"
+  ]
+}

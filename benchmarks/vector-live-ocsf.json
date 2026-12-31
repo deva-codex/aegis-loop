@@ -1,0 +1,32 @@
+{
+  "git_sha": "905b9cf55703f136474bf77805ae102eae3b7471",
+  "measured_at_utc": "2026-12-31T08:48:54Z",
+  "vector_version": "0.57.0",
+  "real_tetragon_events_in": 2,
+  "malformed_lines_in": 1,
+  "ocsf_normalized_out": 2,
+  "dlq_out": 1,
+  "silent_drops": 0,
+  "normalized_events": [
+    {
+      "class_uid": 2004,
+      "event_code": "bprm_check_security",
+      "rule_id": "aegis-tmp-exec-enforce",
+      "enforced_action": "sigkill",
+      "sha256_len": 64
+    },
+    {
+      "class_uid": 2004,
+      "event_code": "file_open",
+      "rule_id": "aegis-s1-custom-secret-guard",
+      "enforced_action": "sigkill",
+      "sha256_len": 64
+    }
+  ],
+  "dlq_parse_error": "function call error for \"parse_json\" at (91:111): unable to parse json: key must be a string at line 1 column 2",
+  "dlq_prometheus_metric": [
+    "# HELP aegis_vector_dlq_events_total aegis_vector_dlq_events_total",
+    "# TYPE aegis_vector_dlq_events_total counter",
+    "aegis_vector_dlq_events_total{source=\"tetragon\"} 1 1798706933087"
+  ]
+}

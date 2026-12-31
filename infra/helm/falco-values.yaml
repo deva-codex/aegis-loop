@@ -9,21 +9,21 @@ driver:
 tty: true
 
 falco:
-  jsonOutput: true
-  jsonIncludeOutputProperty: true
-  jsonIncludeTagsProperty: true
+  json_output: true
+  json_include_output_property: true
+  json_include_tags_property: true
   priority: notice
-  logStderr: true
-  logSyslog: false
-  stdoutOutput:
+  log_stderr: true
+  log_syslog: false
+  stdout_output:
     enabled: true
-  # Cap memory growth from thread state retention on single-node 32 GB box
-  syscallEventDrops:
+  # Cap memory growth from thread state retention on single-node VM
+  syscall_event_drops:
     actions:
       - log
       - alert
     rate: 0.03333
-    maxBurst: 10
+    max_burst: 10
 
 resources:
   requests:

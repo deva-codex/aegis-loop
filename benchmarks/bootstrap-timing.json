@@ -1,0 +1,9 @@
+{
+  "git_sha": "905b9cf55703f136474bf77805ae102eae3b7471",
+  "measured_at_utc": "2026-12-31T08:29:40Z",
+  "kernel": "7.0.0-56-generic",
+  "k3s_version": "v1.36.8+k3s1",
+  "vcpus": 4,
+  "ram_total_mib": 7424,
+  "bootstrap_seconds": 143
+}

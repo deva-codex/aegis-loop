@@ -24,7 +24,7 @@ jobs:
       - name: Ruff lint
         run: >
           ruff check contracts tests blue-mesh purple-judge red-plane
-          ebpf-policies mcp-servers cyber-range
+          ebpf-policies mcp-servers cyber-range infra/scripts
       - name: Mypy strict (contracts)
         run: mypy contracts tests/test_contracts.py
       - name: Policy drift check (Python Registry vs OPA Rego)
@@ -46,6 +46,14 @@ jobs:
         run: |
           curl -sSLo opa https://openpolicyagent.org/downloads/v1.23.3/opa_linux_amd64_static
           chmod +x opa && ./opa test purple-judge/policies -v
+      - name: Install Vector v0.57.0 & validate/test OCSF pipeline
+        run: |
+          curl -fsSL https://github.com/vectordotdev/vector/releases/download/v0.57.0/vector-0.57.0-x86_64-unknown-linux-gnu.tar.gz -o /tmp/vector.tar.gz
+          tar -xzf /tmp/vector.tar.gz -C /tmp
+          VEC_BIN="$(find /tmp -type f -name vector | head -n 1)"
+          chmod +x "$VEC_BIN"
+          "$VEC_BIN" validate --config-yaml infra/telemetry/vector-ocsf.yaml --no-environment
+          "$VEC_BIN" test infra/telemetry/vector-ocsf.yaml
 
   sast-and-iac-scan:
     runs-on: ubuntu-24.04

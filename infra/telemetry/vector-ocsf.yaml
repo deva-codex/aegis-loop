@@ -10,7 +10,7 @@ sources:
   tetragon_log:
     type: file
     include:
-      - "/var/run/cilium/tetragon/tetragon.log"
+      - "/var/log/tetragon/tetragon.log"
     read_from: end
 
   falco_log:
@@ -49,10 +49,11 @@ transforms:
         p = evt.process_exec.process
         pod = p.pod
         args_str = truncate(string(p.arguments) ?? "", limit: 4096)
+        event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
-          "time": evt.time ?? now(),
+          "time": event_ts,
           "metadata": {
             "version": "1.10.0",
             "product": { "name": "tetragon", "vendor_name": "cilium", "version": "1.8.0" },
@@ -86,10 +87,11 @@ transforms:
           "unmapped": {}
         }
       } else if exists(evt.process_kprobe) || exists(evt.process_lsm) {
-        k = evt.process_kprobe ?? evt.process_lsm
+        k = if exists(evt.process_kprobe) && evt.process_kprobe != null { evt.process_kprobe } else { evt.process_lsm }
         p = k.process
         pod = p.pod
         act = string(k.action) ?? "KPROBE_ACTION_POST"
+        event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
         enforced = "post"
         sev = 3
         if act == "KPROBE_ACTION_OVERRIDE" || act == "LSM_ACTION_OVERRIDE" {
@@ -102,7 +104,7 @@ transforms:
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
-          "time": evt.time ?? now(),
+          "time": event_ts,
           "metadata": {
             "version": "1.10.0",
             "product": { "name": "tetragon", "vendor_name": "cilium", "version": "1.8.0" },
@@ -151,16 +153,18 @@ transforms:
       raw_hash = sha2(raw_line, variant: "SHA-256")
       evt, err = parse_json(raw_line)
       if err != null || !exists(evt.rule) {
+        parse_err = if err != null { string(err) ?? "json_parse_error" } else { "missing_falco_rule" }
         . = {
           "dlq": true,
           "source_component": "falco",
-          "parse_error": if err != null { string(err) ?? "json_parse_error" } else { "missing_falco_rule" },
+          "parse_error": parse_err,
           "raw_data_sha256": raw_hash,
           "raw_preview": truncate(raw_line, limit: 512),
           "ingested_at": now()
         }
       } else {
         prio = downcase(string(evt.priority) ?? "notice")
+        event_ts = if exists(evt.time) && evt.time != null { evt.time } else { now() }
         sev = 2
         if prio == "emergency" || prio == "alert" || prio == "critical" {
           sev = 5
@@ -172,7 +176,7 @@ transforms:
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
-          "time": evt.time ?? now(),
+          "time": event_ts,
           "metadata": {
             "version": "1.10.0",
             "product": { "name": "falco", "vendor_name": "falcosecurity", "version": "0.45.2" },
@@ -207,10 +211,11 @@ transforms:
       raw_hash = sha2(raw_line, variant: "SHA-256")
       evt, err = parse_json(raw_line)
       if err != null || !exists(evt.verb) {
+        parse_err = if err != null { string(err) ?? "json_parse_error" } else { "missing_audit_verb" }
         . = {
           "dlq": true,
           "source_component": "k8s-audit",
-          "parse_error": if err != null { string(err) ?? "json_parse_error" } else { "missing_audit_verb" },
+          "parse_error": parse_err,
           "raw_data_sha256": raw_hash,
           "raw_preview": truncate(raw_line, limit: 512),
           "ingested_at": now()
@@ -235,10 +240,18 @@ transforms:
         if status_code >= 400 {
           status_id = 2
         }
+        http_code = if status_code >= 100 && status_code <= 599 { status_code } else { null }
+        event_ts = now()
+        if exists(evt.requestReceivedTimestamp) && evt.requestReceivedTimestamp != null {
+          event_ts = evt.requestReceivedTimestamp
+        } else if exists(evt.stageTimestamp) && evt.stageTimestamp != null {
+          event_ts = evt.stageTimestamp
+        }
+        user_groups = if exists(evt.user.groups) && is_array(evt.user.groups) { evt.user.groups } else { [] }
         . = {
           "dlq": false,
           "evidence_id": uuid_v4(),
-          "time": evt.requestReceivedTimestamp ?? evt.stageTimestamp ?? now(),
+          "time": event_ts,
           "metadata": {
             "version": "1.10.0",
             "product": { "name": "k8s-audit", "vendor_name": "kubernetes", "version": "1.36" },
@@ -256,7 +269,7 @@ transforms:
           "actor": {
             "user": {
               "name": string(evt.user.username) ?? "anonymous",
-              "groups": evt.user.groups ?? []
+              "groups": user_groups
             }
           },
           "api": {
@@ -265,7 +278,7 @@ transforms:
             "resource_name": string(evt.objectRef.name) ?? null,
             "namespace": string(evt.objectRef.namespace) ?? null
           },
-          "http_status_code": if status_code >= 100 && status_code <= 599 { status_code } else { null },
+          "http_status_code": http_code,
           "unmapped": {}
         }
       }

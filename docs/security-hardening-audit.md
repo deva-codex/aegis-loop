@@ -13,7 +13,21 @@ Every item from the external principal security review (Findings 1–7) and impr
 | **7** | **Vector silent drops on malformed logs** | Replaced all `abort` calls in `infra/telemetry/vector-ocsf.yaml` with tagged routing to `redpanda_dlq` (`ocsf.dlq`), added `log_to_metric` (`aegis_vector_dlq_events_total`) + `internal_metrics` Prometheus exporter on `:9598`, alert rules (`infra/telemetry/prometheus-alerts.yaml`), and DLQ `vector test` cases. | `test_vector_dlq_and_least_privilege_netpol_static` + `vector test` |
 | **+CI** | **Supply chain, SBOM, Observability & Trivy/Ruff** | Fixed all 5 Trivy IaC HIGH findings (`readOnlyRootFilesystem: true` + non-root Job context on `redpanda.yaml` and `caldera/deployment.yaml`), fixed all 53 Ruff errors, added `purple-judge/metrics.py`, and added Python CycloneDX SBOM artifact upload in `.github/workflows/ci-security.yml`. | Live GitHub Actions CI |
 
-## Remaining Items Requiring a Real Linux VM
-- Hash-pinned dependency lockfile generated inside Linux (`uv lock` / `pip-compile --generate-hashes`) — never fabricated offline.
-- Disposable-VM end-to-end replay (`k3s` + `Tetragon` + `Falco` + `Caldera` + `Wazuh 5.0.0`) publishing measured `MTTD_stream`, `MTTD_indexer`, `MTTR`, 24 h benign soak, and git SHA.
-- *(Closed!)* All GitHub Actions in `.github/workflows/ci-security.yml` are now pinned to immutable 40-char commit SHAs verified via GitHub API.
+## Live Ubuntu 26.04.1 LTS VM Verification (`2026-12-31`, Kernel `7.0.0-56-generic`)
+
+Booting a real `k3s v1.36.8+k3s1` + `Tetragon v1.8.0` + `Falco v0.45.2` + `Vector v0.57.0` + `OPA v1.23.3` stack uncovered and closed **8 real bugs** invisible to static analysis alone:
+
+| ID | Real Bug / Finding Caught Live | Fix Applied | Live Proof |
+| :-: | :--- | :--- | :--- |
+| **RTF-01** | `k3s` default `kube-router` programs NetworkPolicy asynchronously, leaving a `t=0` outbound leak window on brand-new pods (`T0_REACHED` → `T2_BLOCKED`). | Hardened `cyber-range/tests/test_isolation.sh` (removed `-i`, added steady-state probes + cold-start race detector). Documented Cilium eBPF CNI / host `nftables` drop on `10.42.0.0/16` as production fix. | `benchmarks/isolation-live.txt` |
+| **RTF-02** | Kubernetes `ConfigMap` mounts resolve via atomic `..YYYY_MM_DD_.../file` symlinks; Tetragon `lsmhooks: file_open` with `operator: "Equal"` silently leaked `SYNTHETIC_DEMO_KEY_DO_NOT_USE_0001`. | Updated `ebpf-policies/tetragon/04-s1-gap-fix-reference.yaml` to single `operator: "Postfix"` (`/custom_api_key.txt`). Also confirmed duplicate `matchArgs` entries on `index: 0` failed to trigger. | `exit 137` (`KPROBE_ACTION_SIGKILL`, `96.94 ms`) |
+| **LIVE-03** | `infra/telemetry/vector-ocsf.yaml` had VRL `E203` (`if` inside object literal) and `E651` (`??` on non-fallible field lookups). | Hoisted conditional expressions to local variables across all 3 transforms. | `vector validate` + `3/3 vector test` + live run |
+| **LIVE-04** | Vector tailed `/var/run/cilium/tetragon/tetragon.log`, which does not exist in Tetragon `v1.8.0` Helm chart `1.8.0`. | Updated path to `/var/log/tetragon/tetragon.log`. | Confirmed via `kubectl exec ds/tetragon` |
+| **LIVE-05** | `infra/helm/falco-values.yaml` used camelCase keys (`jsonOutput`, `jsonIncludeOutputProperty`), leaving `json_output: false` in Falco `0.45.2`. | Switched to exact snake_case keys (`json_output: true`, `json_include_output_property: true`, etc.). | Helm upgrade + live config grep |
+| **LIVE-06** | `ghcr.io/apache/caldera:5.3.0` returns `403` and `ghcr.io/mitre/caldera:5.3.0` returns `404` (`5.3.0` is source-tag only). | Pinned `red-plane/caldera/deployment.yaml` to verified `ghcr.io/mitre/caldera:5.2.0@sha256:97a8f9fd...`. | Live GHCR manifest HEAD |
+| **LIVE-07** | `SafeOpaClient` silently dropped denial reasons if pointed at `/v1/data/aegis/gate` instead of `/v1/data/aegis/gate/decision`. | Added fallback reading `result.get("deny", [])` in `purple-judge/opa_client.py`. | `benchmarks/opa-live-bench.json` |
+| **LIVE-08** | 3 Ruff `E501` warnings in `infra/scripts/check_policy_drift.py` and 1 unused `# type: ignore` in `tests/test_phase6_red_plane.py`. | Wrapped lines and removed stale ignore comment. | Clean `ruff` + `mypy --strict` |
+
+## Items Generated & Still Remaining
+- **Generated on real Linux (`uv 0.14.0`):** `uv.lock` (166 packages), `requirements.lock.txt`, and `requirements-dev.lock.txt` with SHA-256 hashes.
+- **Still pending a 32 GB host / API key:** Full `Wazuh 5.0.0` OpenSearch 3 JVM (`MTTD_indexer`), 24 h benign soak (15 min live soak completed with `0` restarts), and live frontier LLM agent latency run.

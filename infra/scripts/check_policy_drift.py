@@ -1,4 +1,4 @@
-"""CI drift detector ensuring contracts/mcp_tools.py matches purple-judge/policies/aegis_gate.rego."""
+"""CI drift detector syncing contracts/mcp_tools.py and purple-judge/policies/aegis_gate.rego."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def main() -> int:
         rego_rate = int(match.group(1))
         if rego_rate != spec.max_rate_per_window:
             errors.append(
-                f"Rate mismatch for '{tool_name}': python={spec.max_rate_per_window} rego={rego_rate}"
+                f"Rate mismatch '{tool_name}': python={spec.max_rate_per_window} rego={rego_rate}"
             )
 
     for ns in sorted(PROTECTED_NAMESPACES):
@@ -36,7 +36,10 @@ def main() -> int:
         for err in errors:
             print(f"DRIFT ERROR: {err}", file=sys.stderr)
         return 1
-    print(f"OK: {len(MCP_TOOL_REGISTRY)} tools and {len(PROTECTED_NAMESPACES)} protected namespaces in sync")
+    print(
+        f"OK: {len(MCP_TOOL_REGISTRY)} tools and "
+        f"{len(PROTECTED_NAMESPACES)} protected namespaces in sync"
+    )
     return 0
 
 

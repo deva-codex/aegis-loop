@@ -1,0 +1,36 @@
+{
+  "git_sha": "905b9cf55703f136474bf77805ae102eae3b7471",
+  "measured_at_utc": "2026-12-31T08:48:52Z",
+  "opa_version": "1.23.3",
+  "opa_live_http_evals": 200,
+  "opa_latency_ms": {
+    "p50": 2.278,
+    "p95": 4.766,
+    "p99": 6.473,
+    "max": 8.757
+  },
+  "triage_denied": true,
+  "fallback_gate_endpoint_reasons_preserved": true,
+  "rate_limit_middleware_results": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false
+  ],
+  "protected_ns_denied": true,
+  "dead_opa_fail_closed": true,
+  "dead_opa_4th_call_circuit_open": true,
+  "ledger_100_entries_append_total_ms": 6.12,
+  "ledger_100_entries_verify_ms": 2.64,
+  "ledger_chain_valid": true,
+  "ledger_verify_message": "chain valid (100 entries)",
+  "benign_rm_rf_false_positive": false,
+  "obfuscated_injection_detected": true,
+  "obfuscated_layers": [
+    "normalized_ruleset",
+    "token_classifier"
+  ],
+  "prometheus_metrics_lines": 28
+}

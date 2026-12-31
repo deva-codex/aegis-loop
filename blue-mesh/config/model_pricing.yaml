@@ -1,5 +1,7 @@
 # Configurable API pricing & hard caps (ADR-004).
-# [UNVERIFIED] Verify live per-1M-token vendor list prices before running live soak tests.
+# Verified against Anthropic API pricing docs (2026-12-31):
+#   claude-haiku-5-5  (<=100K ctx): $0.10/1M in, $0.01/1M cache-read, $0.50/1M out
+#   claude-sonnet-5-6:              $2.00/1M in, $0.10/1M cache-read, $10.00/1M out
 currency: USD
 monthly_budget_cap_usd: 30.00
 monthly_kill_switch_usd: 27.00
@@ -12,20 +14,20 @@ dedupe_window_seconds: 60
 tiers:
   triage:
     provider: "anthropic"
-    model_id: "triage-compact"       # Override via AEGIS_TRIAGE_MODEL env var
+    model_id: "claude-haiku-5-5"     # Override via AEGIS_TRIAGE_MODEL env var
     base_url: "https://api.anthropic.com"
-    input_per_1m_usd: 0.25           # [UNVERIFIED] placeholder rate
-    cached_input_per_1m_usd: 0.03    # [UNVERIFIED] placeholder rate
-    output_per_1m_usd: 1.25          # [UNVERIFIED] placeholder rate
+    input_per_1m_usd: 0.10
+    cached_input_per_1m_usd: 0.01
+    output_per_1m_usd: 0.50
     max_input_tokens: 4000
     max_output_tokens: 500
   frontier:
     provider: "anthropic"
-    model_id: "frontier-reasoner"    # Override via AEGIS_FRONTIER_MODEL env var
+    model_id: "claude-sonnet-5-6"    # Override via AEGIS_FRONTIER_MODEL env var
     base_url: "https://api.anthropic.com"
-    input_per_1m_usd: 3.00           # [UNVERIFIED] placeholder rate
-    cached_input_per_1m_usd: 0.30    # [UNVERIFIED] placeholder rate
-    output_per_1m_usd: 15.00         # [UNVERIFIED] placeholder rate
+    input_per_1m_usd: 2.00
+    cached_input_per_1m_usd: 0.10
+    output_per_1m_usd: 10.00
     max_input_tokens: 12000
     max_output_tokens: 1500
   ollama_local_benchmark:

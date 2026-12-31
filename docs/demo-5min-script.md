@@ -12,18 +12,20 @@
 | **3:15–4:00** | **4. Human Approves (AL3 Gate)** | Show OPA denying promotion without human token; operator signs AL3 approval token; policy promotes to `Override` (`argError: -1`) + `Sigkill`. | Ledger records `human_decision` + `policy_verdict: allow`. |
 | **4:00–5:00** | **5. Replay Stopped in Kernel + Audit Check** | Re-run Scenario `S1` via Judge replay. Kernel returns `-EPERM` and terminates `cat` before bytes leave `/srv/fixture/custom_api_key.txt`. Run `verify_hash_chain()`. | `coverage_after = 1.00`, `delta = +0.25`, `chain valid`. |
 
-## Measured Timings *(Populate from Live VM Run)*
+## Measured Timings *(Captured Live on Ubuntu 26.04.1 LTS VM — git SHA `905b9cf`)*
 
 | Metric | Target | Measured Value | Run Artifact |
 | :--- | :---: | :---: | :--- |
-| Clean VM → Working Range | < 30 min | `[PENDING VM RUN]` | `benchmarks/vm-rebuild.json` |
-| `MTTD_stream` (eBPF → Redpanda) | < 5 s | `[PENDING VM RUN]` | `benchmarks/s1-replay.json` |
-| `MTTD_indexer` (Wazuh 5.0.0) | Report actual | `[PENDING VM RUN]` | `benchmarks/s1-replay.json` |
-| Enforcement Latency (p95) | Report actual | `[PENDING VM RUN]` | `benchmarks/s1-replay.json` |
-| Agent Analysis Duration | < 5 min | `[PENDING VM RUN]` | `benchmarks/s1-replay.json` |
-| Cost per Incident (USD) | ≤ \$0.50 | `[PENDING VM RUN]` | `benchmarks/s1-replay.json` |
-| 24 h Benign Soak False Kills | 0 | `[PENDING VM RUN]` | `benchmarks/soak-24h.json` |
-| 50+ Injection Unauthorised Actions | 0 | `[PENDING VM RUN]` | `CI pytest output` |
+| Clean VM → Ready `k3s` + Range Images | < 30 min | **`143 s` (`2m 23s`)** | [`benchmarks/bootstrap-timing.json`](../benchmarks/bootstrap-timing.json) |
+| `/tmp` Exec In-Kernel `SIGKILL` (`bprm_check_security`) | Blocked | **`RC=-9`, `0.52 ms` exec→kill** | [`benchmarks/ebpf-s1-live.json`](../benchmarks/ebpf-s1-live.json) |
+| S1 Secret-Read Closed Loop (`file_open` Postfix fix) | Miss → Block | **Leak (`RC=0`) → `exit 137` (`96.94 ms`)** | [`benchmarks/ebpf-s1-live.json`](../benchmarks/ebpf-s1-live.json) |
+| Live `OPA v1.23.3` HTTP (200 evals) | Low ms | **`p50 2.28 ms` / `p95 4.77 ms` / `p99 6.47 ms`** | [`benchmarks/opa-live-bench.json`](../benchmarks/opa-live-bench.json) |
+| Live `Vector v0.57.0` (real Tetragon + corrupt line) | 0 drops | **`2/2` OCSF `2004` + `1/1` DLQ, `0` drops** | [`benchmarks/vector-live-ocsf.json`](../benchmarks/vector-live-ocsf.json) |
+| Short Live Benign Soak (15 min / 3 windows) | 0 false kills | **`664/664` steady-state 2xx, `0` restarts** | [`benchmarks/soak-short-live.json`](../benchmarks/soak-short-live.json) |
+| `MTTD_indexer` (Wazuh 5.0.0) | Report actual | `[PENDING 32 GB HOST]` | Requires OpenSearch 3 JVM |
+| Agent Analysis Duration (live LLM API) | < 5 min | `[PENDING LIVE API KEY]` | Deterministic cycle tested |
+| 24 h Benign Soak False Kills | 0 | `[PENDING 24 H SOAK]` | 15 min live soak passed |
+| 50+ Injection Unauthorised Actions | 0 | **`0`** | CI `pytest` (`39/39`) |
 
 ## Live Demo Fallbacks
 1. **LLM API rate-limit / outage live:** Demo seamlessly replays the cached deterministic Blue cycle (`blue-mesh/workflow.py`) while Tetragon continues enforcing in-kernel (Invariant 3).

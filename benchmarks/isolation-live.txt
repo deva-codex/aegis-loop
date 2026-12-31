@@ -1,0 +1,16 @@
+CHECK [STEADY-STATE BLOCKED] range-dev/worker -> 1.1.1.1:443: PASS
+CHECK [STEADY-STATE BLOCKED] range-dev/worker -> 8.8.8.8:53: PASS
+CHECK [STEADY-STATE BLOCKED] range-prod/worker -> 1.1.1.1:443: PASS
+CHECK [STEADY-STATE BLOCKED] range-prod/worker -> 8.8.8.8:53: PASS
+CHECK [BLOCKED] range-dev -> public-https-1.1.1.1:443: PASS (blocked by network policy as required)
+CHECK [BLOCKED] range-dev -> telemetry-redpanda-9092: PASS (blocked by network policy as required)
+CHECK [BLOCKED] range-dev -> purple-judge-opa-8181: PASS (blocked by network policy as required)
+CHECK [BLOCKED] range-prod -> public-https-1.1.1.1:443: PASS (blocked by network policy as required)
+CHECK [BLOCKED] range-prod -> telemetry-redpanda-9092: PASS (blocked by network policy as required)
+CHECK [BLOCKED] range-prod -> purple-judge-opa-8181: PASS (blocked by network policy as required)
+CHECK [BLOCKED] red-plane -> public-https-1.1.1.1:443: PASS (blocked by network policy as required)
+CHECK [BLOCKED] red-plane -> telemetry-redpanda-9092: PASS (blocked by network policy as required)
+CHECK [BLOCKED] red-plane -> purple-judge-opa-8181: PASS (blocked by network policy as required)
+CHECK [ALLOWED] range-dev -> gateway:8080/healthz: PASS
+CHECK [ALLOWED] range-dev -> worker:8080/healthz: PASS
+ALL ISOLATION TESTS PASSED (Invariant 4 verified)

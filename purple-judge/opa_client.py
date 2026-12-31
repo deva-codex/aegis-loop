@@ -209,7 +209,9 @@ class SafeOpaClient:
             self._consecutive_failures = 0
 
         allow = bool(result["allow"])
-        reasons_raw = result.get("reasons", [])
+        reasons_raw = result.get("reasons")
+        if reasons_raw is None:
+            reasons_raw = result.get("deny", [])
         reasons = [str(r) for r in reasons_raw] if isinstance(reasons_raw, list) else []
         blast = str(result.get("blast_radius_level", "medium"))
         if blast not in {"low", "medium", "high", "critical"}:

@@ -1,0 +1,42 @@
+{
+  "git_sha": "905b9cf55703f136474bf77805ae102eae3b7471",
+  "measured_at_utc": "2026-12-31T08:51:03Z",
+  "windows_count": 3,
+  "approx_duration_minutes": 15,
+  "note": "Short live VM soak during active test suite (NOT a 24h soak; 24h soak remains deferred)",
+  "total_requests": 827,
+  "total_ok_2xx": 814,
+  "total_errors_incl_boot": 13,
+  "steady_state_windows": 2,
+  "steady_state_requests": 664,
+  "steady_state_errors": 0,
+  "steady_state_p50_ms_avg": 8.09,
+  "steady_state_p95_ms_avg": 23.16,
+  "pod_restarts_false_kills": 0,
+  "raw_windows": [
+    {
+      "errors": 13,
+      "ok_2xx": 150,
+      "p50_ms": 6.94,
+      "p95_ms": 20.81,
+      "p99_ms": 196.28,
+      "total_requests": 163
+    },
+    {
+      "errors": 0,
+      "ok_2xx": 533,
+      "p50_ms": 8.83,
+      "p95_ms": 24.04,
+      "p99_ms": 52.09,
+      "total_requests": 533
+    },
+    {
+      "errors": 0,
+      "ok_2xx": 131,
+      "p50_ms": 7.34,
+      "p95_ms": 22.28,
+      "p99_ms": 60.29,
+      "total_requests": 131
+    }
+  ]
+}

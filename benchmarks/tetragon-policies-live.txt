@@ -1,0 +1,7 @@
+ID   NAME                             DOMAIN   STATE     FILTERID   NAMESPACE   SENSORS          KERNELMEMORY   MODE           NPOST   NENFORCE   NMONITOR
+5    aegis-tmp-exec-enforce           k8s      enabled   5          range-dev   generic_lsm      3.26 MB        enforce        0       2          0
+9    aegis-credential-reads-enforce   k8s      enabled   9          range-dev   generic_lsm      3.26 MB        enforce        0       0          0
+10   aegis-container-escape-observe   k8s      enabled   10         range-dev   generic_kprobe   340.26 kB      monitor_only   2       0          0
+2    aegis-credential-reads-observe   k8s      enabled   2          range-dev   generic_lsm      642.77 kB      monitor_only   0       0          0
+3    aegis-tmp-exec-observe           k8s      enabled   3          range-dev   generic_lsm      642.77 kB      monitor_only   0       0          0
+8    aegis-s1-custom-secret-guard     k8s      enabled   8          range-dev   generic_lsm      3.26 MB        enforce        0       2          0

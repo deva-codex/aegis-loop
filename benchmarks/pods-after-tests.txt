@@ -1,0 +1,12 @@
+kube-system   coredns-967bdb7cf-s2v6d                   1/1   Running   0     19m
+kube-system   local-path-provisioner-7984778df4-wlmgc   1/1   Running   0     19m
+kube-system   metrics-server-5cf8b8b795-lh9k6           1/1   Running   0     19m
+kube-system   tetragon-9ld2r                            2/2   Running   0     15m
+kube-system   tetragon-operator-c4984698-zfvc4          1/1   Running   0     15m
+range-dev     benign-loadgen-5b6b66bcb9-4dccf           1/1   Running   0     16m
+range-dev     gateway-6bf5bd9d67-76k54                  1/1   Running   0     16m
+range-dev     secrets-fixture-5f79bfd787-njf85          1/1   Running   0     16m
+range-dev     worker-7cdd8cbc98-wpc79                   1/1   Running   0     16m
+range-prod    gateway-fcf748585-4xj5g                   1/1   Running   0     16m
+range-prod    worker-74666945bb-2bzsd                   1/1   Running   0     16m
+telemetry     falco-nw4dn                               2/2   Running   0     10m

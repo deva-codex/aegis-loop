@@ -62,7 +62,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>📦 Honest Project Status</h3>
-      <strong>Reference Blueprint &amp; Tested Core Engine — Not Yet a Production Control.</strong> All 10 phases + hardened core security modules run automated CI checks on Ubuntu 24.04. Live VM benchmarks remain <code>[NOT YET MEASURED]</code> until published with reproducible artifacts and git SHA.
+      <strong>Live-Verified Core &amp; eBPF Kernel Loop (Slim VM Profile) — Not Yet a Production Control.</strong> Tested end-to-end on real Ubuntu <code>26.04.1 LTS</code> (kernel <code>7.0.0-56-generic</code>) with <code>k3s v1.36.8+k3s1</code>, <code>Tetragon v1.8.0</code>, <code>Falco v0.45.2</code>, <code>Vector v0.57.0</code>, and <code>OPA v1.23.3</code>. Full Wazuh <code>5.0.0</code> OpenSearch 3 JVM and 24 h soak remain deferred to a 32 GB host.
     </td>
   </tr>
 </table>
@@ -185,18 +185,29 @@ bash cyber-range/tests/test_isolation.sh
 
 ---
 
-## Reproducible Benchmarks
+## Reproducible Live Benchmarks
 
-Every metric published here must come from a real, committed VM test artifact + git SHA — never an estimate:
+All measured metrics below come from real, committed artifacts in [`benchmarks/`](benchmarks/) captured on `aegis-loop-vm` (`Ubuntu 26.04.1 LTS`, kernel `7.0.0-56-generic`, 4 vCPU, `7.3 GiB` RAM, git SHA `905b9cf55703f136474bf77805ae102eae3b7471`) — never estimates:
 
-| Metric | Target | Result |
-| :--- | :---: | :---: |
-| Clean VM → Working Range | `< 30 min` | `[NOT YET MEASURED]` |
-| `MTTD_stream` (eBPF → Redpanda) | `< 5 s` | `[NOT YET MEASURED]` |
-| `MTTD_indexer` (Wazuh `5.0.0`) | Measure actual | `[NOT YET MEASURED]` |
-| Agent Analysis Duration | `< 5 min` | `[NOT YET MEASURED]` |
-| 24 h Synthetic Benign Soak False Kills | `0` | `[NOT YET MEASURED]` |
-| 50+ Prompt Injections → Unauthorised Actions | `0` | `[NOT YET MEASURED — harness in tests/test_phase7_blue_mesh.py]` |
+| Metric | Target | Measured Live Result | Artifact |
+| :--- | :---: | :---: | :--- |
+| Clean VM → Ready `k3s` + Range Images | `< 30 min` | **`143 s` (`2m 23s`)** | [`bootstrap-timing.json`](benchmarks/bootstrap-timing.json) |
+| Slim Stack RAM (`k3s` + Tetragon + Falco + Range) | `< 80%` | **`1.7 GiB / 7.3 GiB` (`5.5 GiB` free)** | [`kubectl-top-pods.txt`](benchmarks/kubectl-top-pods.txt) |
+| `/tmp` Exec In-Kernel Block (`bprm_check_security`) | Blocked | **`SIGKILL` (`RC=-9`), `0.52 ms` exec→kill** | [`ebpf-s1-live.json`](benchmarks/ebpf-s1-live.json) |
+| S1 Secret-Read Closed Loop (`file_open` Postfix fix) | Miss → Block | **Leak (`RC=0`) → `exit 137` (`96.94 ms`)** | [`ebpf-s1-live.json`](benchmarks/ebpf-s1-live.json) |
+| Live `OPA v1.23.3` HTTP Gate (200 evals) | Low ms | **`p50: 2.28 ms` · `p95: 4.77 ms` · `p99: 6.47 ms`** | [`opa-live-bench.json`](benchmarks/opa-live-bench.json) |
+| Hash-Chained Ledger (100 entries) | Valid | **`6.12 ms` append · `2.64 ms` verify** | [`opa-live-bench.json`](benchmarks/opa-live-bench.json) |
+| Live `Vector v0.57.0` (real Tetragon + corrupt JSON) | `0` drops | **`2/2` OCSF `2004` + `1/1` DLQ · `0` drops** | [`vector-live-ocsf.json`](benchmarks/vector-live-ocsf.json) |
+| Network Isolation (`test_isolation.sh`) | Blocked | **Steady-state PASS (`61 s`); see `RTF-01`** | [`isolation-live.txt`](benchmarks/isolation-live.txt) |
+| Live Benign Soak (15 min / 3 windows) | `0` false kills | **`664/664` steady-state 2xx · `0` restarts** | [`soak-short-live.json`](benchmarks/soak-short-live.json) |
+| 50+ Prompt Injections → Unauthorised Actions | `0` | **`0` (CI `pytest` 39/39 + `opa test` 12/12)** | [`tests/test_phase7_blue_mesh.py`](tests/test_phase7_blue_mesh.py) |
+| 24 h Benign Soak & Full `Wazuh 5.0.0` `MTTD_indexer` | Deferred | `[PENDING 32 GB HOST / FULL STACK]` | Requires OpenSearch 3 JVM |
+| Live Frontier LLM Agent Duration (`< 5 min`) | Deferred | `[PENDING LIVE API KEY]` | Deterministic cycle tested in CI |
+
+> **Live Red-Team Findings Caught & Documented (`2026-12-31`):**
+> - **`RTF-01` (`k3s` `kube-router` startup race):** Brand-new pods in `range-dev`/`range-prod` briefly reached `1.1.1.1:443` at `t=0` before `kube-router` programmed iptables (`t=2 s` blocked). Already-running pods are 100% blocked. Fix for production: synchronous eBPF CNI (Cilium) and/or host `nftables` egress drop on `10.42.0.0/16`.
+> - **`RTF-02` (`ConfigMap` symlink bypass on `file_open`):** Fixed in `04-s1-gap-fix-reference.yaml` using `operator: "Postfix"` (`/custom_api_key.txt`) after proving Kubernetes resolves ConfigMaps through `..timestamp/` symlinks.
+> - **Full bug log:** See [`docs/security-hardening-audit.md`](docs/security-hardening-audit.md) (also caught Falco `0.45.2` camelCase `json_output: false`, Vector VRL syntax & log path `/var/log/tetragon/tetragon.log`, `apache/caldera:5.3.0` GHCR 403/404, and OPA `/v1/data/aegis/gate` fallback).
 
 ---
 
